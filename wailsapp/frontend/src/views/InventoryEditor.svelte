@@ -1,0 +1,582 @@
+<script lang="ts">
+  // Experimental live inventory grid editor. Pure UI +
+  // pending-state logic; the actual write goes through Editor.svelte's
+  // existing EditorSave batch, same as every other field here.
+  import type { InventoryGridVM, InventoryCellVM } from '../lib/api';
+  import itemCatalog from '../lib/generated/items.json';
+  import Icon from '../lib/Icon.svelte';
+
+  interface CatalogEntry {
+    name: string;
+    symbol: string;
+    rarity: number;
+    categories: string[];
+    icon: boolean;
+  }
+  const catalog = itemCatalog as Record<string, CatalogEntry>;
+  const catalogEntries = Object.entries(catalog)
+    .map(([id, e]) => ({ id: Number(id), ...e }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  // Tier names are a display-only guess, not sourced from the game,
+  // purely cosmetic, so a wrong guess costs nothing.
+  const rarityLabels = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
+  const rarityChipClass = ['chip-neutral', 'chip-good', 'chip-accent', 'chip-warn', 'chip-danger'];
+
+  // One staged slot edit. instanceId/minted are decided once, at pick time
+  // (see pick()), never recomputed, so the diff and the eventual save
+  // always agree on the same id.
+  export interface InvPending {
+    x: number;
+    y: number;
+    entity: number; // -1 = clear
+    quantity: number;
+    instanceId: number;
+    minted: boolean; // true when instanceId is freshly minted, not reused
+    original: InventoryCellVM;
+  }
+
+  let {
+    grid,
+    invPending = $bindable({} as Record<string, InvPending>),
+    registryToggle = $bindable(false),
+  }: {
+    grid: InventoryGridVM;
+    invPending?: Record<string, InvPending>;
+    registryToggle?: boolean;
+  } = $props();
+
+  const failedIcons = $state<Record<number, boolean>>({});
+
+  function key(x: number, y: number): string {
+    return `${x},${y}`;
+  }
+
+  function itemName(entity: number): string {
+    if (entity === -1) return 'Empty';
+    return catalog[String(entity)]?.name ?? `Entity ${entity}`;
+  }
+
+  function effective(cell: InventoryCellVM): { entity: number; quantity: number } {
+    const p = invPending[key(cell.x, cell.y)];
+    return p ? { entity: p.entity, quantity: p.quantity } : { entity: cell.entity, quantity: cell.quantity };
+  }
+
+  function mintInstanceId(): number {
+    // A stable per-item handle; not security sensitive,
+    // just needs to look like the game's own random positive int32s.
+    return 1 + Math.floor(Math.random() * 0x7fffffff);
+  }
+
+  let pickerCell = $state<InventoryCellVM | null>(null);
+  let search = $state('');
+  let quantityDraft = $state(1);
+
+  let matches = $derived.by(() => {
+    const q = search.trim().toLowerCase();
+    const pool = q ? catalogEntries.filter((e) => e.name.toLowerCase().includes(q)) : catalogEntries;
+    return pool.slice(0, 80);
+  });
+
+  function openPicker(cell: InventoryCellVM) {
+    if (!cell.exists) return;
+    pickerCell = cell;
+    search = '';
+    const eff = effective(cell);
+    quantityDraft = eff.entity !== -1 ? eff.quantity : 1;
+  }
+
+  function closePicker() {
+    pickerCell = null;
+  }
+
+  function pick(entityId: number) {
+    if (!pickerCell) return;
+    const orig = pickerCell;
+    const qty = Math.max(1, Math.round(quantityDraft) || 1);
+    // Reuse the instance id only when the item itself is unchanged and the
+    // slot already had one; any different item is a new item instance.
+    const sameItem = orig.entity === entityId && orig.entity !== -1;
+    const reuse = sameItem && orig.hasInstanceId;
+    invPending[key(orig.x, orig.y)] = {
+      x: orig.x,
+      y: orig.y,
+      entity: entityId,
+      quantity: qty,
+      instanceId: reuse ? orig.instanceId : mintInstanceId(),
+      minted: !reuse,
+      original: orig,
+    };
+    closePicker();
+  }
+
+  function clearSlot() {
+    if (!pickerCell) return;
+    const orig = pickerCell;
+    invPending[key(orig.x, orig.y)] = {
+      x: orig.x,
+      y: orig.y,
+      entity: -1,
+      quantity: 0,
+      instanceId: 0,
+      minted: false,
+      original: orig,
+    };
+    closePicker();
+  }
+
+  function revertSlot() {
+    if (!pickerCell) return;
+    delete invPending[key(pickerCell.x, pickerCell.y)];
+    closePicker();
+  }
+
+  let pickerHasPending = $derived(pickerCell ? key(pickerCell.x, pickerCell.y) in invPending : false);
+</script>
+
+<div class="banner warn">
+  <Icon name="alert" size={15} />
+  <div class="banner-body">
+    <strong>Experimental.</strong> This edits the live inventory grid directly. Like every other change
+    on this page, your current state is snapshotted first, so anything that looks wrong is undoable
+    from the timeline.
+  </div>
+</div>
+
+<div class="toggle-row card">
+  <div class="toggle-text">
+    <span class="row-label">Register new items in IssuedItemInstanceID</span>
+    <span class="t-meta">
+      Off by default: items already held in real saves exist with ids missing from that registry, so
+      the game appears to tolerate unregistered ids. Turn this on to also append newly placed items'
+      ids there and see whether that behaves differently, without a rebuild.
+    </span>
+  </div>
+  <button
+    class="switch"
+    class:on={registryToggle}
+    role="switch"
+    aria-checked={registryToggle}
+    aria-label="Register new items in IssuedItemInstanceID"
+    onclick={() => (registryToggle = !registryToggle)}
+  >
+    <span class="knob"></span>
+  </button>
+</div>
+
+<div class="grid-scroll">
+  <div class="grid" style="--w:{grid.width}">
+    {#each grid.cells as cell (cell.x + ',' + cell.y)}
+      {@const eff = effective(cell)}
+      {@const isPending = key(cell.x, cell.y) in invPending}
+      {#if !cell.exists}
+        <span class="slot phantom" aria-hidden="true"></span>
+      {:else}
+        <button
+          class="slot"
+          class:filled={eff.entity !== -1}
+          class:pending={isPending}
+          onclick={() => openPicker(cell)}
+          title={eff.entity !== -1 ? `${itemName(eff.entity)}${eff.quantity > 1 ? ` ×${eff.quantity}` : ''}` : 'Empty slot'}
+        >
+          {#if eff.entity !== -1}
+            {#if catalog[String(eff.entity)]?.icon && !failedIcons[eff.entity]}
+              <img
+                class="slot-img"
+                src="/items/{eff.entity}.png"
+                alt={itemName(eff.entity)}
+                onerror={() => (failedIcons[eff.entity] = true)}
+              />
+            {:else}
+              <span class="t-mono slot-id">{eff.entity}</span>
+            {/if}
+            {#if eff.quantity > 1}<span class="slot-qty t-mono">×{eff.quantity}</span>{/if}
+          {/if}
+          {#if isPending}<span class="pending-dot"></span>{/if}
+        </button>
+      {/if}
+    {/each}
+  </div>
+  <p class="t-meta grid-note">
+    Blank, unbordered cells are coordinates this save does not define at all, not empty slots, just
+    not real ones. Row {grid.height - 1} may be one of those partial rows.
+  </p>
+</div>
+
+{#if pickerCell}
+  {@const eff = effective(pickerCell)}
+  <div class="scrim" role="presentation" onclick={closePicker}>
+    <div
+      class="picker card"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Choose an item"
+      tabindex="-1"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => {
+        if (e.key === 'Escape') closePicker();
+        e.stopPropagation();
+      }}
+    >
+      <div class="picker-head">
+        <h3 class="t-headline">Slot ({pickerCell.x}, {pickerCell.y})</h3>
+        <button class="icon-btn" onclick={closePicker} aria-label="Close"><Icon name="x" size={16} /></button>
+      </div>
+
+      <div class="current-row t-meta">
+        Currently
+        <span class="t-body current-val">
+          {itemName(eff.entity)}{#if eff.entity !== -1 && eff.quantity > 1}&nbsp;×{eff.quantity}{/if}
+        </span>
+      </div>
+
+      <label class="qty-row">
+        <span class="t-label">Quantity</span>
+        <input class="field qty-input" type="number" min="1" bind:value={quantityDraft} />
+      </label>
+
+      <div class="search-row">
+        <Icon name="search" size={14} />
+        <!-- svelte-ignore a11y_autofocus -->
+        <input class="field" placeholder="Search 469 items by name..." bind:value={search} autofocus />
+      </div>
+
+      <div class="picker-list">
+        {#each matches as item (item.id)}
+          <button class="picker-row" onclick={() => pick(item.id)}>
+            {#if item.icon && !failedIcons[item.id]}
+              <img
+                class="picker-icon"
+                src="/items/{item.id}.png"
+                alt={item.name}
+                onerror={() => (failedIcons[item.id] = true)}
+              />
+            {:else}
+              <span class="picker-icon placeholder"><Icon name="grid" size={14} /></span>
+            {/if}
+            <span class="picker-name">{item.name}</span>
+            <span class="chip {rarityChipClass[item.rarity] ?? 'chip-neutral'}">
+              {rarityLabels[item.rarity] ?? `R${item.rarity}`}
+            </span>
+          </button>
+        {/each}
+        {#if catalogEntries.length === 0}
+          <p class="t-meta no-match">
+            No item catalog. Run tools/itemextract against an installed copy of the game to
+            generate it, then rebuild. You can still clear slots and set quantities.
+          </p>
+        {:else if matches.length === 0}
+          <p class="t-meta no-match">No item matches "{search}".</p>
+        {/if}
+      </div>
+
+      <div class="picker-actions">
+        {#if pickerHasPending}
+          <button class="btn btn-ghost" onclick={revertSlot}>Revert to current</button>
+        {/if}
+        <span class="spacer"></span>
+        <button class="btn btn-danger" onclick={clearSlot} disabled={eff.entity === -1}>
+          <Icon name="trash" size={14} />
+          Clear slot
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+
+  .banner.warn {
+    background: var(--warn-wash);
+    color: var(--warn);
+    border: 1px solid color-mix(in srgb, var(--warn), transparent 60%);
+  }
+
+  .banner-body {
+    color: var(--ink);
+    line-height: 1.55;
+  }
+
+  .banner-body strong {
+    color: var(--warn);
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 13px 16px;
+    margin-bottom: 16px;
+  }
+
+  .toggle-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+  }
+
+  .row-label {
+    font-weight: 550;
+    font-size: 13.5px;
+  }
+
+  .switch {
+    position: relative;
+    width: 40px;
+    height: 22px;
+    border-radius: 99px;
+    background: var(--line-strong);
+    flex-shrink: 0;
+    transition: background-color var(--dur-fast) var(--ease-out);
+  }
+
+  .switch.on {
+    background: var(--accent-fill);
+  }
+
+  .knob {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 99px;
+    background: var(--card);
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+
+  .switch.on .knob {
+    transform: translateX(18px);
+  }
+
+  .grid-scroll {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(var(--w), 44px);
+    gap: 6px;
+  }
+
+  .slot {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 9px;
+    border: 1px dashed var(--line);
+    background: color-mix(in srgb, var(--card), var(--ink) 2%);
+    transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  }
+
+  .slot:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+
+  .slot.filled {
+    border: 1px solid color-mix(in srgb, var(--accent), transparent 55%);
+    background: var(--accent-wash);
+  }
+
+  .slot.pending {
+    border-color: var(--good);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--good), transparent 70%);
+  }
+
+  .slot.phantom {
+    border: 1px solid transparent;
+    background: transparent;
+    pointer-events: none;
+  }
+
+  .slot-id {
+    font-size: 10px;
+    color: var(--accent);
+  }
+
+  .slot-img {
+    max-width: 34px;
+    max-height: 34px;
+    image-rendering: pixelated;
+  }
+
+  .slot-qty {
+    position: absolute;
+    right: 1px;
+    bottom: 0;
+    font-size: 9px;
+    line-height: 1;
+    padding: 1px 3px;
+    border-radius: 5px;
+    background: var(--card);
+    color: var(--ink-soft);
+    border: 1px solid var(--line);
+  }
+
+  .pending-dot {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 9px;
+    height: 9px;
+    border-radius: 99px;
+    background: var(--good);
+    border: 2px solid var(--page);
+  }
+
+  .grid-note {
+    max-width: 520px;
+    line-height: 1.6;
+  }
+
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    background: var(--scrim);
+  }
+
+  .picker {
+    width: min(440px, calc(100vw - 48px));
+    max-height: min(80vh, 620px);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: var(--shadow-2);
+  }
+
+  .picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    color: var(--ink-faint);
+    transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  }
+
+  .icon-btn:hover {
+    background: color-mix(in srgb, var(--card), var(--ink) 6%);
+    color: var(--ink);
+  }
+
+  .current-row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .current-val {
+    color: var(--ink);
+    font-weight: 550;
+  }
+
+  .qty-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .qty-input {
+    width: 90px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .search-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink-faint);
+  }
+
+  .picker-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 4px;
+  }
+
+  .picker-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 8px;
+    border-radius: 8px;
+    text-align: left;
+    transition: background-color var(--dur-fast) var(--ease-out);
+  }
+
+  .picker-row:hover {
+    background: var(--accent-wash);
+  }
+
+  .picker-icon {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+
+  .picker-icon.placeholder {
+    display: grid;
+    place-items: center;
+    color: var(--ink-faint);
+    background: color-mix(in srgb, var(--card), var(--ink) 5%);
+    border-radius: 6px;
+  }
+
+  .picker-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .no-match {
+    padding: 14px;
+    text-align: center;
+  }
+
+  .picker-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .spacer {
+    flex: 1;
+  }
+</style>

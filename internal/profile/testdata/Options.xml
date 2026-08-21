@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-16"?>
+<DataContainer xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <fields>
+    <Field>
+      <key>Version</key>
+      <value xsi:type="xsd:string">1.0.29</value>
+    </Field>
+    <Field>
+      <key>SaveVersion</key>
+      <value xsi:type="xsd:int">2</value>
+    </Field>
+    <Field>
+      <key>SaveDate</key>
+      <value xsi:type="xsd:string">2026-08-20 21:31:40</value>
+    </Field>
+    <Field>
+      <key>GamePlayLanguage</key>
+      <value xsi:type="xsd:string">en-US</value>
+    </Field>
+    <Field>
+      <key>DataCollectionAgreement</key>
+      <value xsi:type="xsd:boolean">true</value>
+    </Field>
+    <Field>
+      <key>DataCollectionAgreementInitialized</key>
+      <value xsi:type="xsd:boolean">true</value>
+    </Field>
+    <Field>
+      <key>Photosensitive_NeverShowAgain</key>
+      <value xsi:type="xsd:boolean">true</value>
+    </Field>
+    <Field>
+      <key>KeyRebinds</key>
+      <value xsi:type="xsd:string" />
+    </Field>
+    <Field>
+      <key>SelectedProfile</key>
+      <value xsi:type="xsd:string">SLOT1</value>
+    </Field>
+    <Field>
+      <key>BossAutoSkip</key>
+      <value xsi:type="xsd:int">1</value>
+    </Field>
+    <Field>
+      <key>SkillSlot</key>
+      <value xsi:type="xsd:int">1</value>
+    </Field>
+    <Field>
+      <key>MyFX</key>
+      <value xsi:type="xsd:int">2</value>
+    </Field>
+    <Field>
+      <key>CastModeInputType</key>
+      <value xsi:type="xsd:int">1</value>
+    </Field>
+    <Field>
+      <key>KeyboardAimSupport</key>
+      <value xsi:type="xsd:int">1</value>
+    </Field>
+  </fields>
+  <serializedTypes>
+    <string>System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</string>
+  </serializedTypes>
+</DataContainer>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-16"?>
+<DataContainer xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <fields>
+    <Field>
+      <key>Version</key>
+      <value xsi:type="xsd:string">1.0.29</value>
+    </Field>
+    <Field>
+      <key>SaveVersion</key>
+      <value xsi:type="xsd:int">2</value>
+    </Field>
+    <Field>
+      <key>SaveDate</key>
+      <value xsi:type="xsd:string">2026-08-20 21:23:20</value>
+    </Field>
+  </fields>
+  <serializedTypes>
+    <string>System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</string>
+  </serializedTypes>
+</DataContainer>

@@ -1,0 +1,161 @@
+/* Five theme token sets. A theme is exactly this: no component may name a
+   literal colour. Every pair below was verified against WCAG in
+   docs/FRONTEND.md's contrast table; do not lighten an accent without
+   re-checking it. */
+
+/* Forest: deep greens, moss and bark, with an accent of filtered sunlight.
+   The default. */
+:root,
+[data-theme='forest'] {
+  --page: #10160f;
+  --card: #171f15;
+  --line: #25301f;
+  --line-strong: #37452c;
+
+  --ink: #edf1e0;
+  --ink-soft: #b6c1a3;
+  --ink-faint: #8d9a77;
+
+  --accent: #d9b45f;
+  --accent-deep: #e5c67e;
+  --accent-fill: #8a6c22;
+  --accent-on: #fdf6e3;
+  --accent-wash: #242815;
+
+  --good: #8fc98b;
+  --good-wash: #1d2c18;
+  --warn: #d9a46a;
+  --warn-wash: #302716;
+  --danger: #e07a6a;
+  --danger-wash: #33201a;
+
+  --scrim: rgba(4, 8, 3, 0.66);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 8px 28px rgba(0, 0, 0, 0.5);
+  --glow: 0 0 0 1px var(--line-strong), 0 12px 40px rgba(217, 180, 95, 0.07);
+}
+
+/* Sand: warm pale neutrals, sunlit. The trainer app's light block is the
+   reference direction. */
+[data-theme='sand'] {
+  --page: #faf6e9;
+  --card: #fffdf6;
+  --line: #eae3cc;
+  --line-strong: #dbd1b4;
+
+  --ink: #26241a;
+  --ink-soft: #6e6a57;
+  --ink-faint: #857f66;
+
+  --accent: #a8552e;
+  --accent-deep: #8f4522;
+  --accent-fill: #a8552e;
+  --accent-on: #fff4ec;
+  --accent-wash: #f6e7dd;
+
+  --good: #3f7a53;
+  --good-wash: #e2efe0;
+  --warn: #96601f;
+  --warn-wash: #f5e9d2;
+  --danger: #b03a30;
+  --danger-wash: #f7e2dd;
+
+  --scrim: rgba(52, 44, 28, 0.42);
+  --shadow-1: 0 1px 2px rgba(84, 72, 44, 0.1);
+  --shadow-2: 0 8px 28px rgba(84, 72, 44, 0.16);
+  --glow: 0 0 0 1px var(--line-strong), 0 12px 40px rgba(168, 85, 46, 0.1);
+}
+
+/* Walnut: dark warm browns with sand coloured text. The trainer app's
+   dark block is the reference direction; its "do not lighten" terracotta
+   constraint carries over to --accent-fill. */
+[data-theme='walnut'] {
+  --page: #1b1613;
+  --card: #241e1a;
+  --line: #352d26;
+  --line-strong: #4a3f35;
+
+  --ink: #f2eada;
+  --ink-soft: #b4a995;
+  --ink-faint: #93876f;
+
+  --accent: #e29063;
+  --accent-deep: #f0a87f;
+  --accent-fill: #a8552e;
+  --accent-on: #fff4ec;
+  --accent-wash: #2e231c;
+
+  --good: #7fc098;
+  --good-wash: #20301f;
+  --warn: #d9a46a;
+  --warn-wash: #332817;
+  --danger: #e0796f;
+  --danger-wash: #38201b;
+
+  --scrim: rgba(10, 6, 4, 0.62);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 8px 28px rgba(0, 0, 0, 0.5);
+  --glow: 0 0 0 1px var(--line-strong), 0 12px 40px rgba(226, 144, 99, 0.08);
+}
+
+/* Sapphire: cold blue-black night, iced accents. Named for the currency
+   the profile hoards. */
+[data-theme='sapphire'] {
+  --page: #0f1420;
+  --card: #151c2c;
+  --line: #232d43;
+  --line-strong: #34405c;
+
+  --ink: #e8edf6;
+  --ink-soft: #a7b2c8;
+  --ink-faint: #8090ac;
+
+  --accent: #8ab8ea;
+  --accent-deep: #a9cbf1;
+  --accent-fill: #2f66a8;
+  --accent-on: #eef5fd;
+  --accent-wash: #1a2336;
+
+  --good: #7ecf9f;
+  --good-wash: #16291f;
+  --warn: #d9b26a;
+  --warn-wash: #2d2617;
+  --danger: #e28091;
+  --danger-wash: #331d22;
+
+  --scrim: rgba(2, 5, 12, 0.66);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-2: 0 8px 28px rgba(0, 0, 0, 0.55);
+  --glow: 0 0 0 1px var(--line-strong), 0 12px 40px rgba(138, 184, 234, 0.08);
+}
+
+/* Porcelain: cool white glaze with delft blue, the one light theme that
+   is not warm. */
+[data-theme='porcelain'] {
+  --page: #f4f6f7;
+  --card: #ffffff;
+  --line: #e1e6e9;
+  --line-strong: #c9d2d7;
+
+  --ink: #1d2429;
+  --ink-soft: #576570;
+  --ink-faint: #71818c;
+
+  --accent: #33608f;
+  --accent-deep: #274b71;
+  --accent-fill: #3a6da3;
+  --accent-on: #f2f8ff;
+  --accent-wash: #e6edf4;
+
+  --good: #2e7050;
+  --good-wash: #deeee2;
+  --warn: #8f5c1b;
+  --warn-wash: #f3e8d3;
+  --danger: #a83a34;
+  --danger-wash: #f6e1de;
+
+  --scrim: rgba(30, 40, 48, 0.4);
+  --shadow-1: 0 1px 2px rgba(34, 48, 58, 0.1);
+  --shadow-2: 0 8px 28px rgba(34, 48, 58, 0.16);
+  --glow: 0 0 0 1px var(--line-strong), 0 12px 40px rgba(58, 109, 163, 0.1);
+}

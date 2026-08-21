@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sephiria Save Manager</title>
+    <script>
+      // Paint the persisted theme before anything renders: no flash.
+      try {
+        var t = localStorage.getItem('ssm-theme');
+        document.documentElement.dataset.theme =
+          ['forest', 'sand', 'walnut', 'sapphire', 'porcelain'].includes(t) ? t : 'forest';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'forest';
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script src="/src/main.ts" type="module"></script>
+  </body>
+</html>
