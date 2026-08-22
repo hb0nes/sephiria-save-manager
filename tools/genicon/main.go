@@ -1,18 +1,13 @@
 // Command genicon synthesises SephiriaSaveManager's application icon and
-// writes it as a valid multi-size Windows .ico file. There is no image
-// tooling available in this environment (no ImageMagick, no GIMP, no
-// online converter), so the glyph is drawn programmatically -- flat
-// rounded-square background plus a two-colour floppy-disk silhouette --
-// and the .ico container (ICONDIR / ICONDIRENTRY / BITMAPINFOHEADER, one
-// 32-bit BGRA DIB per size) is assembled by hand, byte for byte, per the
-// documented ICO format. See the build spec's Phase J section.
+// writes it as a multi-size Windows .ico plus a large .png. The glyph is
+// drawn programmatically because no image tooling is available here, and
+// the .ico container is assembled by hand per the documented format.
 //
 // Usage:
 //
-//	go run ./tools/genicon -o SephiriaSaveManager.ico
+//	go run ./tools/genicon -ico SephiriaSaveManager.ico -png appicon.png
 //
-// Run once; the output is committed. Re-run and re-commit only if the
-// glyph itself changes.
+// Run when the glyph changes; the output is committed.
 package main
 
 import (
@@ -23,132 +18,151 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"os"
 )
 
-// accent is the flat background / shutter-band colour (a strong, dark
-// "checkpoint" blue). body is the floppy-disk silhouette colour. Two flat
-// colours, deliberately: legible at 16px means no gradients, no
-// anti-aliasing, no fine detail that mushes at small sizes.
-var accent = color.NRGBA{R: 0x2E, G: 0x4A, B: 0x8A, A: 0xFF}
-var body = color.NRGBA{R: 0xF5, G: 0xF3, B: 0xEE, A: 0xFF}
+// The mark is a counter-clockwise arc arrow, the universal restore glyph,
+// in the forest theme's ground and accent. Flat colour only: gradients and
+// fine detail mush at 16px.
+var (
+	ground = color.NRGBA{R: 0x10, G: 0x16, B: 0x0f, A: 0xff}
+	accent = color.NRGBA{R: 0xd9, G: 0xb4, B: 0x5f, A: 0xff}
+)
 
-// sizes are the icon dimensions Windows expects: 16 for list views and
-// the title bar, 32 for the desktop/taskbar at 100% DPI, 48 for large
-// icon views, 256 for Explorer's extra-large view and jump lists (and the
-// size Windows scales down from at fractional DPI).
-var sizes = []int{16, 32, 48, 256}
+// Glyph geometry in unit space, tuned by rendering every target size and
+// checking legibility at 16px.
+const (
+	cornerRadius = 0.215
+	arcRadius    = 0.29
+	arcStroke    = 0.118
+	arcStartDeg  = 205
+	arcSweepDeg  = 292
+	headLenMul   = 1.60
+	headHalfMul  = 0.72
+	ss           = 8 // supersample factor per axis
+)
+
+// sizes are the dimensions Windows selects between: 16 and 20 for list
+// views and title bars, 24 to 48 for the taskbar across DPI scales, and
+// 64 to 256 for Explorer's large views and jump lists.
+var sizes = []int{16, 20, 24, 32, 40, 48, 64, 128, 256}
 
 func main() {
-	out := flag.String("o", "SephiriaSaveManager.ico", "output .ico path")
+	icoPath := flag.String("ico", "SephiriaSaveManager.ico", "output .ico path")
+	pngPath := flag.String("png", "", "optional large .png output path")
+	pngSize := flag.Int("pngsize", 1024, "size of the .png output")
 	flag.Parse()
 
 	data := buildICO()
-	if err := os.WriteFile(*out, data, 0o644); err != nil {
+	if err := os.WriteFile(*icoPath, data, 0o644); err != nil {
 		fmt.Fprintf(os.Stderr, "genicon: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Printf("wrote %s (%d bytes, sizes %v)\n", *out, len(data), sizes)
+	fmt.Printf("wrote %s (%d bytes, sizes %v)\n", *icoPath, len(data), sizes)
+
+	if *pngPath != "" {
+		if err := os.WriteFile(*pngPath, encodePNG(drawGlyph(*pngSize)), 0o644); err != nil {
+			fmt.Fprintf(os.Stderr, "genicon: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("wrote %s (%dpx)\n", *pngPath, *pngSize)
+	}
 }
 
-// drawGlyph renders the icon glyph at size n x n: a rounded-square accent
-// background behind a white floppy-disk silhouette (a square with its
-// top-right corner cut at 45 degrees, plus a horizontal "shutter" band
-// near the top) -- a simple, high-contrast save/checkpoint mark.
+// drawGlyph renders the icon at n x n: a rounded square in the forest
+// ground colour carrying a counter-clockwise arc arrow in the accent.
+// Drawn at ss times the target and box-filtered down for clean edges.
 func drawGlyph(n int) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	fn := float64(n)
+	big := n * ss
+	buf := image.NewNRGBA(image.Rect(0, 0, big, big))
 
-	r := fn * 0.16
-	if r < 1.5 {
-		r = 1.5
-	}
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			fx, fy := float64(x)+0.5, float64(y)+0.5
-			if insideRoundedSquare(fx, fy, fn, r) {
-				img.SetNRGBA(x, y, accent)
-			}
-		}
-	}
+	inner, outer := arcRadius-arcStroke/2, arcRadius+arcStroke/2
+	endA := (arcStartDeg + arcSweepDeg) * math.Pi / 180
+	// Arc end point and its tangent and radial axes, in screen coordinates
+	// where y grows downward.
+	hx, hy := 0.5+arcRadius*math.Cos(endA), 0.5-arcRadius*math.Sin(endA)
+	tx, ty := -math.Sin(endA), -math.Cos(endA)
+	rx, ry := math.Cos(endA), -math.Sin(endA)
+	tipLen := arcStroke * headLenMul
+	halfW := arcStroke * headLenMul * headHalfMul
 
-	m := fn * 0.12
-	w := fn - 2*m
-	c := w * 0.42 // corner-cut size
-
-	inFloppy := func(fx, fy float64) bool {
-		if fx < 0 || fy < 0 || fx > w || fy > w {
-			return false
-		}
-		return !(fx-fy > w-c) // corner cut away
-	}
-
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			fx, fy := float64(x)+0.5-m, float64(y)+0.5-m
-			if inFloppy(fx, fy) {
-				img.SetNRGBA(x, y, body)
-			}
-		}
-	}
-
-	bandTop, bandBottom := w*0.14, w*0.46
-	bandLeft, bandRight := w*0.14, w*0.90
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			fx, fy := float64(x)+0.5-m, float64(y)+0.5-m
-			if !inFloppy(fx, fy) {
+	for py := 0; py < big; py++ {
+		for px := 0; px < big; px++ {
+			x := (float64(px) + 0.5) / float64(big)
+			y := (float64(py) + 0.5) / float64(big)
+			if !insideRoundedSquare(x, y, cornerRadius) {
 				continue
 			}
-			if fx >= bandLeft && fx <= bandRight && fy >= bandTop && fy <= bandBottom {
-				img.SetNRGBA(x, y, accent)
+			c := ground
+			dx, dy := x-0.5, 0.5-y
+			d := math.Hypot(dx, dy)
+			if d >= inner && d <= outer {
+				a := math.Atan2(dy, dx) * 180 / math.Pi
+				rel := math.Mod(a-arcStartDeg+720, 360)
+				if rel <= arcSweepDeg {
+					c = accent
+				}
 			}
+			// Arrow head: isoceles triangle, base across the arc's end,
+			// tip along the tangent so it points the way the arc sweeps.
+			ax, ay := x-hx, y-hy
+			along := ax*tx + ay*ty
+			across := ax*rx + ay*ry
+			if along >= 0 && along <= tipLen && math.Abs(across) <= halfW*(1-along/tipLen) {
+				c = accent
+			}
+			buf.SetNRGBA(px, py, c)
 		}
 	}
-
-	return img
+	return downsample(buf, n)
 }
 
-// insideRoundedSquare reports whether point (x,y) lies inside an n x n
-// square with corner radius r (a rounded rect via the standard
-// "clamp to core, else distance-to-corner-centre" test).
-func insideRoundedSquare(x, y, n, r float64) bool {
-	if x >= r && x <= n-r {
-		return y >= 0 && y <= n
+// insideRoundedSquare reports whether unit-space (x, y) falls inside a
+// rounded square inscribed in the unit box with the given corner radius.
+func insideRoundedSquare(x, y, r float64) bool {
+	cx, cy := math.Abs(x-0.5), math.Abs(y-0.5)
+	lim := 0.5 - r
+	if cx <= lim || cy <= lim {
+		return true
 	}
-	if y >= r && y <= n-r {
-		return x >= 0 && x <= n
-	}
-	var cx, cy float64
-	if x < r {
-		cx = r
-	} else {
-		cx = n - r
-	}
-	if y < r {
-		cy = r
-	} else {
-		cy = n - r
-	}
-	dx, dy := x-cx, y-cy
+	dx, dy := cx-lim, cy-lim
 	return dx*dx+dy*dy <= r*r
 }
 
-// buildICO renders every size in sizes and assembles them into a
-// complete, valid .ico file: an ICONDIR header, one ICONDIRENTRY per
-// size, then each image's payload, in that order. 16/32/48px images are
-// stored as a 40-byte BITMAPINFOHEADER + 32-bit BGRA colour data + 1bpp
-// AND mask (the classic raw ICO format). The 256px image is stored as a
-// plain embedded PNG instead: real-world testing here (loading the
-// generated file back via System.Drawing.Icon) showed a raw
-// BITMAPINFOHEADER-based 256x256 entry silently fails to resolve at its
-// true size -- Windows' own icon guidance is explicit that 256px images
-// must be PNG-compressed (icon readers since Vista special-case this: an
-// image payload starting with the PNG signature is decoded as PNG,
-// bypassing BITMAPINFOHEADER entirely), so this is not a stylistic
-// choice. This is written directly against the ICO format (no
-// image/x/ico-style library exists in the stdlib)'s
-// Phase J instruction to synthesise the file format by hand.
+// downsample box-filters the ss-times oversampled buffer to n x n,
+// averaging colour weighted by alpha so transparent pixels do not drag
+// the edges toward black.
+func downsample(src *image.NRGBA, n int) *image.NRGBA {
+	dst := image.NewNRGBA(image.Rect(0, 0, n, n))
+	for y := 0; y < n; y++ {
+		for x := 0; x < n; x++ {
+			var r, g, b, a float64
+			for sy := 0; sy < ss; sy++ {
+				for sx := 0; sx < ss; sx++ {
+					c := src.NRGBAAt(x*ss+sx, y*ss+sy)
+					af := float64(c.A) / 255
+					r += float64(c.R) * af
+					g += float64(c.G) * af
+					b += float64(c.B) * af
+					a += af
+				}
+			}
+			if a == 0 {
+				dst.SetNRGBA(x, y, color.NRGBA{})
+				continue
+			}
+			dst.SetNRGBA(x, y, color.NRGBA{
+				R: uint8(math.Round(r / a)),
+				G: uint8(math.Round(g / a)),
+				B: uint8(math.Round(b / a)),
+				A: uint8(math.Round(255 * a / float64(ss*ss))),
+			})
+		}
+	}
+	return dst
+}
+
 func buildICO() []byte {
 	type rendered struct {
 		size int

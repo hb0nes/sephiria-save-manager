@@ -1,6 +1,6 @@
 /* Five theme token sets. A theme is exactly this: no component may name a
    literal colour. Every pair below was verified against WCAG in
-   docs/FRONTEND.md's contrast table; do not lighten an accent without
+   the contrast test suite in src/lib/contrast.test.ts; do not lighten an accent without
    re-checking it. */
 
 /* Forest: deep greens, moss and bark, with an accent of filtered sunlight.
