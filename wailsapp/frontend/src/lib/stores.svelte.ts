@@ -33,6 +33,7 @@ export interface PendingRestore {
 
 export const S = $state({
   booted: false,
+  saveChangedTick: 0,
   view: 'timeline' as View,
   state: null as AppState | null,
   live: null as LiveVM | null,
@@ -113,9 +114,10 @@ export async function boot() {
   S.showWizard = !S.assets?.imported && !S.state?.wizardSkipped;
   S.booted = true;
 
-  onEvent('changed', () => {
+  onEvent("changed", () => {
     void refreshData();
     void refreshState();
+    S.saveChangedTick++;
   });
   onEvent('game', (running: boolean) => {
     if (S.state) S.state.gameRunning = running;

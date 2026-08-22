@@ -16,6 +16,11 @@
   let confirming = $state(false);
   let saving = $state(false);
 
+  // The game writes the save while the app is open, most visibly when it
+  // materialises newly granted slots. Re-read on focus so alt-tabbing back
+  // shows the real grid, but never discard staged edits to do it.
+  let staleOnDisk = $state(false);
+
   // Run stats edited from this screen. Money is shown as Leaf, which is
   // what the game calls it. Slots can only grow: removing one would mean
   // deleting fields the save format cannot express.
@@ -58,7 +63,8 @@
   }
 
   async function load() {
-    loadError = '';
+    loadError = "";
+    staleOnDisk = false;
     try {
       vm = await api.EditorLoad();
       invPending = {};
@@ -73,6 +79,13 @@
   }
 
   $effect(() => {
+    // Reload on mount, and again whenever the backend reports the save
+    // changed, so slots the game has just laid out appear without a restart.
+    S.saveChangedTick;
+    if (hasPending) {
+      staleOnDisk = true;
+      return;
+    }
     void load();
   });
 
@@ -91,6 +104,18 @@
       .map((c) => ({ x: c.x, y: c.y, level: levelPending[`${c.x},${c.y}`] ?? c.level }))
       .filter((l) => l.level > 0);
     return api.PlanSlotLevels(desired);
+  }
+
+  let hasPending = $derived(
+    pendingList.length > 0 || levelChangedCount > 0 || statChanges.length > 0 || addSlots > 0,
+  );
+
+  async function onWindowFocus() {
+    if (hasPending) {
+      staleOnDisk = true;
+      return;
+    }
+    await load();
   }
 
   async function save() {
@@ -118,6 +143,8 @@
   }
 </script>
 
+<svelte:window onfocus={onWindowFocus} />
+
 <div class="wrap">
   {#if loadError}
     <div class="load-err">
@@ -140,6 +167,17 @@
     </div>
   {:else}
     <div class="body">
+      {#if staleOnDisk}
+        <div class="banner warn stale">
+          <Icon name="alert" size={15} />
+          <span>
+            The save changed on disk, most likely the game laying out new slots. Your staged
+            edits are still here; reload to see the current grid and lose them.
+          </span>
+          <button class="btn btn-secondary" onclick={load}>Reload</button>
+        </div>
+      {/if}
+
       <div class="stats card">
         <label class="stat">
           <span class="t-label">Leaf</span>
@@ -176,6 +214,7 @@
             </button>
           </div>
         </label>
+        <button class="btn btn-ghost reload-btn" onclick={load} title="Re-read the save from disk">Reload</button>
         <p class="t-meta stat-note">
           Capacity is a granted stat, not the shape of the grid, so the grid here will not grow
           until the game loads the save and lays the new slots out itself. Grants stack, and
@@ -298,6 +337,17 @@
 
   .stat-input {
     width: 110px;
+  }
+
+  .stale {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .reload-btn {
+    align-self: flex-end;
   }
 
   .add-slots {
