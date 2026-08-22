@@ -283,6 +283,7 @@ export namespace main {
 	    quantity: number;
 	    instanceId: number;
 	    hasInstanceId: boolean;
+	    level: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new InventoryCellVM(source);
@@ -297,6 +298,7 @@ export namespace main {
 	        this.quantity = source["quantity"];
 	        this.instanceId = source["instanceId"];
 	        this.hasInstanceId = source["hasInstanceId"];
+	        this.level = source["level"];
 	    }
 	}
 	export class InventoryGridVM {
@@ -637,6 +639,22 @@ export namespace main {
 		    }
 		    return a;
 		}
+	}
+	export class SlotLevelVM {
+	    x: number;
+	    y: number;
+	    level: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SlotLevelVM(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.x = source["x"];
+	        this.y = source["y"];
+	        this.level = source["level"];
+	    }
 	}
 	
 	

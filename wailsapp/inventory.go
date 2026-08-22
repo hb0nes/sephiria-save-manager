@@ -73,6 +73,7 @@ type InventoryCellVM struct {
 	Quantity      int  `json:"quantity"`
 	InstanceID    int  `json:"instanceId"`
 	HasInstanceID bool `json:"hasInstanceId"`
+	Level         int  `json:"level"`
 }
 
 // InventoryGridVM is a run's whole inventory grid, row-major (index =
@@ -93,10 +94,11 @@ func buildInventoryGrid(run *savefile.Document) (grid InventoryGridVM, ok bool) 
 		return InventoryGridVM{}, false
 	}
 	grid.Width, grid.Height = width, height
+	levels := slotLevels(run)
 	grid.Cells = make([]InventoryCellVM, 0, width*height)
 	for y := 0; y < height; y++ {
 		for x := 0; x < width; x++ {
-			cell := InventoryCellVM{X: x, Y: y, Entity: -1}
+			cell := InventoryCellVM{X: x, Y: y, Entity: -1, Level: levels[inventoryCoord{x, y}]}
 			if exists[inventoryCoord{x, y}] {
 				cell.Exists = true
 				cell.Entity = intField(run, inventoryEntityKey(x, y))

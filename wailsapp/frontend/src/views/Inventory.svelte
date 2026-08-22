@@ -12,10 +12,12 @@
   let loadError = $state('');
   let invPending = $state<Record<string, InvPending>>({});
   let registryToggle = $state(false);
+  let levelPending = $state<Record<string, number>>({});
   let confirming = $state(false);
   let saving = $state(false);
 
   let pendingList = $derived(Object.values(invPending));
+  let levelChangedCount = $derived(Object.keys(levelPending).length);
   let changes = $derived<ChangeVM[]>([
     ...pendingList.flatMap(slotChanges),
     ...registryChanges(pendingList, registryToggle, vm?.issuedItemInstanceIdCount),
@@ -35,14 +37,27 @@
     void load();
   });
 
+  // Levels are produced by rewriting the whole engraving list, so the plan
+  // must be given every slot that should end up levelled, not just the
+  // edited ones. Planned in Go so there is one implementation of the rule.
+  async function levelChanges(): Promise<ChangeVM[]> {
+    if (levelChangedCount === 0 || !vm) return [];
+    const desired = vm.inventory.cells
+      .filter((c) => c.exists)
+      .map((c) => ({ x: c.x, y: c.y, level: levelPending[`${c.x},${c.y}`] ?? c.level }))
+      .filter((l) => l.level > 0);
+    return api.PlanSlotLevels(desired);
+  }
+
   async function save() {
     saving = true;
     try {
-      const res = await api.EditorSave(changes);
+      const res = await api.EditorSave([...changes, ...(await levelChanges())]);
       confirming = false;
       if (res.status === 'ok') {
         toast('success', res.message);
         invPending = {};
+        levelPending = {};
         await load();
         await refreshData();
         await refreshState();
@@ -77,15 +92,17 @@
     </div>
   {:else}
     <div class="body">
-      <InventoryEditor grid={vm.inventory} bind:invPending bind:registryToggle />
+      <InventoryEditor grid={vm.inventory} bind:invPending bind:levelPending bind:registryToggle />
     </div>
 
-    {#if pendingList.length > 0}
+    {#if pendingList.length > 0 || levelChangedCount > 0}
       <div class="tray card">
         <span class="t-body tray-count">
           <strong class="tnum">{pendingList.length}</strong>
-          {pendingList.length === 1 ? 'slot' : 'slots'} changed
-          <span class="chip chip-accent">{changes.length} fields</span>
+          {pendingList.length === 1 ? "slot" : "slots"} changed
+          {#if levelChangedCount > 0}
+            <span class="chip chip-good">{levelChangedCount} levelled</span>
+          {/if}
         </span>
         <span class="t-meta">
           {#if vm.gameRunning}
@@ -96,7 +113,7 @@
           {/if}
         </span>
         <div class="tray-spacer"></div>
-        <button class="btn btn-ghost" onclick={() => (invPending = {})}>Discard</button>
+        <button class="btn btn-ghost" onclick={() => { invPending = {}; levelPending = {}; }}>Discard</button>
         <button
           class="btn btn-primary"
           disabled={saving}

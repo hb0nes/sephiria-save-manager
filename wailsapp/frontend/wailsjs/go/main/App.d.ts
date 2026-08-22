@@ -34,6 +34,8 @@ export function OpenLogFolder():Promise<void>;
 
 export function OpenSnapshotsFolder():Promise<void>;
 
+export function PlanSlotLevels(arg1:Array<main.SlotLevelVM>):Promise<Array<main.ChangeVM>>;
+
 export function Quit():Promise<void>;
 
 export function Rebind(arg1:string,arg2:string):Promise<main.HotkeyVM>;

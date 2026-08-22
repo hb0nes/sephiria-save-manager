@@ -42,10 +42,12 @@
   let {
     grid,
     invPending = $bindable({} as Record<string, InvPending>),
+    levelPending = $bindable({} as Record<string, number>),
     registryToggle = $bindable(false),
   }: {
     grid: InventoryGridVM;
     invPending?: Record<string, InvPending>;
+    levelPending?: Record<string, number>;
     registryToggle?: boolean;
   } = $props();
 
@@ -147,6 +149,23 @@
   }
 
   let pickerHasPending = $derived(pickerCell ? key(pickerCell.x, pickerCell.y) in invPending : false);
+
+  // Slot levels are staged separately from item edits: they are produced by
+  // rewriting the engraving list wholesale, not by writing the slot.
+  export const maxSlotLevel = 9;
+
+  function effectiveLevel(cell: InventoryCellVM): number {
+    return levelPending[key(cell.x, cell.y)] ?? cell.level;
+  }
+
+  function setLevel(cell: InventoryCellVM, next: number) {
+    const n = Math.max(0, Math.min(maxSlotLevel, next));
+    if (n === cell.level) {
+      delete levelPending[key(cell.x, cell.y)];
+    } else {
+      levelPending[key(cell.x, cell.y)] = n;
+    }
+  }
 </script>
 
 <div class="banner warn">
@@ -184,6 +203,7 @@
     {#each grid.cells as cell (cell.x + ',' + cell.y)}
       {@const eff = effective(cell)}
       {@const isPending = key(cell.x, cell.y) in invPending}
+      {@const lvl = effectiveLevel(cell)}
       {#if !cell.exists}
         <span class="slot phantom" aria-hidden="true"></span>
       {:else}
@@ -207,6 +227,7 @@
             {/if}
             {#if eff.quantity > 1}<span class="slot-qty t-mono">×{eff.quantity}</span>{/if}
           {/if}
+          {#if lvl > 0}<span class="slot-lvl t-mono">+{lvl}</span>{/if}
           {#if isPending}<span class="pending-dot"></span>{/if}
         </button>
       {/if}
@@ -219,6 +240,7 @@
 </div>
 
 {#if pickerCell}
+  {@const pc = pickerCell}
   {@const eff = effective(pickerCell)}
   <div class="scrim" role="presentation" onclick={closePicker}>
     <div
@@ -249,6 +271,29 @@
         <span class="t-label">Quantity</span>
         <input class="field qty-input" type="number" min="1" bind:value={quantityDraft} />
       </label>
+
+      <div class="qty-row">
+        <span class="t-label">Slot level</span>
+        <div class="stepper">
+          <button
+            class="icon-btn"
+            aria-label="Lower slot level"
+            disabled={effectiveLevel(pc) <= 0}
+            onclick={() => setLevel(pc, effectiveLevel(pc) - 1)}>&minus;</button
+          >
+          <span class="t-mono level-val">{effectiveLevel(pc)}</span>
+          <button
+            class="icon-btn"
+            aria-label="Raise slot level"
+            disabled={effectiveLevel(pc) >= maxSlotLevel}
+            onclick={() => setLevel(pc, effectiveLevel(pc) + 1)}>+</button
+          >
+        </div>
+      </div>
+      <p class="t-meta level-note">
+        The level a slot shows is the sum of every engraving targeting it. Changing it here
+        rewrites the engraving list, so which tablets appear in the save is not preserved.
+      </p>
 
       <div class="search-row">
         <Icon name="search" size={14} />
@@ -435,6 +480,16 @@
     image-rendering: pixelated;
   }
 
+  .slot-lvl {
+    position: absolute;
+    top: 2px;
+    left: 3px;
+    font-size: 10px;
+    line-height: 1;
+    color: var(--good);
+    text-shadow: 0 1px 2px var(--page);
+  }
+
   .slot-qty {
     position: absolute;
     right: 1px;
@@ -586,6 +641,23 @@
     gap: 8px;
     overflow: hidden;
     white-space: nowrap;
+  }
+
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .level-val {
+    min-width: 18px;
+    text-align: center;
+    font-size: 14px;
+  }
+
+  .level-note {
+    margin: -4px 0 0;
+    padding: 0 2px;
   }
 
   .no-match {
