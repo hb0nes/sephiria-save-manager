@@ -89,8 +89,8 @@
         </span>
         <span class="t-meta">
           {#if vm.gameRunning}
-            Sephiria is running. Quit to the main menu and close the game first, or it will
-            overwrite this at its next autosave.
+            Sephiria is running. Quit to the main menu first, then load the save
+            after writing.
           {:else}
             Previous state is snapshotted first.
           {/if}
@@ -99,8 +99,7 @@
         <button class="btn btn-ghost" onclick={() => (invPending = {})}>Discard</button>
         <button
           class="btn btn-primary"
-          disabled={vm.gameRunning || saving}
-          title={vm.gameRunning ? 'Close Sephiria first; the game overwrites edits at its next autosave.' : ''}
+          disabled={saving}
           onclick={() => (confirming = true)}
         >
           <Icon name="check" size={15} />

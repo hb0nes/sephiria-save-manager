@@ -13,7 +13,6 @@ import (
 	"github.com/b0nes/sephiria-save-manager/internal/savefile"
 	"github.com/b0nes/sephiria-save-manager/internal/schema"
 	"github.com/b0nes/sephiria-save-manager/internal/snapshot"
-	"github.com/b0nes/sephiria-save-manager/internal/winproc"
 )
 
 // EditorFieldVM is one curated field with its current live value.
@@ -159,13 +158,9 @@ func (a *App) EditorSave(changes []ChangeVM) ActionResult {
 		return ActionResult{Status: "unchanged", Message: "No changes to save."}
 	}
 
-	running, err := winproc.SephiriaRunning()
-	if err != nil {
-		return ActionResult{Status: "error", Message: fmt.Sprintf("checking whether Sephiria is running: %v", err)}
-	}
-	if running {
-		return ActionResult{Status: "blocked", Message: "Sephiria is running. An edit now would be overwritten the next time the game saves. Close the game first."}
-	}
+	// Editing while the game runs is allowed on purpose: the workflow is
+	// quit to the main menu, edit, then load the save from the menu, which
+	// avoids the autosave overwrite. The UI cautions rather than refusing.
 
 	profileDoc, runDoc, err := a.loadLivePair(saveDir, slot)
 	if err != nil {

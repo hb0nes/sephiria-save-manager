@@ -138,7 +138,7 @@
       {#if vm.gameRunning}
         <div class="banner warn">
           <Icon name="alert" size={15} />
-          Sephiria is running. Edits are read-only until it closes; the game would overwrite them.
+          Sephiria is running. Quit to the main menu before writing, then load the save afterwards, or the game will overwrite it.
         </div>
       {/if}
       {#if vm.saveVersionWarning}
@@ -260,7 +260,7 @@
         </span>
         <span class="t-meta">
           {#if vm.gameRunning}
-            Sephiria is running. Close the game first, or it will overwrite this at its next autosave.
+            Sephiria is running. Quit to the main menu first, then load the save after writing.
           {:else}
             Previous state is snapshotted first.
           {/if}
@@ -276,8 +276,7 @@
         </button>
         <button
           class="btn btn-primary"
-          disabled={vm.gameRunning || saving}
-          title={vm.gameRunning ? 'Close Sephiria first; the game overwrites edits at its next autosave.' : ''}
+          disabled={saving}
           onclick={() => (confirming = true)}
         >
           <Icon name="check" size={15} />
