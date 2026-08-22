@@ -166,7 +166,64 @@
       levelPending[key(cell.x, cell.y)] = n;
     }
   }
+
+  // Drag across slots to paint a selection, then level the whole set at
+  // once. A press that never moves is a click and opens the picker, so the
+  // two interactions share the grid without needing a modifier key.
+  let selection = $state<Record<string, true>>({});
+  let dragging = $state(false);
+  let dragMoved = false;
+  let dragStart: InventoryCellVM | null = null;
+
+  let selectedCells = $derived(grid.cells.filter((c) => c.exists && selection[key(c.x, c.y)]));
+  let bulkDraft = $state(1);
+
+  function startDrag(cell: InventoryCellVM, additive: boolean) {
+    if (!cell.exists) return;
+    dragging = true;
+    // An additive press is selection intent, never a click, so it must not
+    // fall through to opening the picker on release.
+    dragMoved = additive;
+    dragStart = cell;
+    if (!additive) selection = {};
+    selection[key(cell.x, cell.y)] = true;
+  }
+
+  function extendDrag(cell: InventoryCellVM) {
+    if (!dragging || !cell.exists) return;
+    const k = key(cell.x, cell.y);
+    if (!selection[k]) dragMoved = true;
+    selection[k] = true;
+  }
+
+  function endDrag() {
+    if (!dragging) return;
+    const start = dragStart;
+    const moved = dragMoved;
+    dragging = false;
+    dragStart = null;
+    if (!moved && start) {
+      selection = {};
+      openPicker(start);
+    }
+  }
+
+  function bulkSet(n: number) {
+    for (const c of selectedCells) setLevel(c, n);
+  }
+
+  function bulkNudge(delta: number) {
+    for (const c of selectedCells) setLevel(c, effectiveLevel(c) + delta);
+  }
+
+  function selectAll() {
+    const next: Record<string, true> = {};
+    for (const c of grid.cells) if (c.exists) next[key(c.x, c.y)] = true;
+    selection = next;
+  }
 </script>
+
+<svelte:window onpointerup={endDrag} />
 
 <div class="banner warn">
   <Icon name="alert" size={15} />
@@ -198,6 +255,29 @@
   </button>
 </div>
 
+{#if selectedCells.length > 0}
+  <div class="bulk card">
+    <span class="t-body bulk-count">
+      <strong class="tnum">{selectedCells.length}</strong> selected
+    </span>
+    <div class="bulk-actions">
+      <button class="btn btn-ghost" onclick={() => bulkNudge(-1)}>&minus;1</button>
+      <button class="btn btn-ghost" onclick={() => bulkNudge(1)}>+1</button>
+      <label class="bulk-set">
+        <span class="t-label">Set to</span>
+        <input class="field bulk-input" type="number" min="0" max={maxSlotLevel} bind:value={bulkDraft} />
+      </label>
+      <button class="btn btn-secondary" onclick={() => bulkSet(bulkDraft)}>Apply</button>
+      <button class="btn btn-ghost" onclick={() => (selection = {})}>Clear</button>
+    </div>
+  </div>
+{:else}
+  <p class="t-meta bulk-hint">
+    Drag across slots to select several, then level them together. Shift or ctrl adds to a selection.
+    <button class="linkish" onclick={selectAll}>Select all</button>
+  </p>
+{/if}
+
 <div class="grid-scroll">
   <div class="grid" style="--w:{grid.width}">
     {#each grid.cells as cell (cell.x + ',' + cell.y)}
@@ -211,7 +291,9 @@
           class="slot"
           class:filled={eff.entity !== -1}
           class:pending={isPending}
-          onclick={() => openPicker(cell)}
+          class:selected={selection[key(cell.x, cell.y)]}
+          onpointerdown={(e) => startDrag(cell, e.shiftKey || e.ctrlKey)}
+          onpointerenter={() => extendDrag(cell)}
           title={eff.entity !== -1 ? `${itemName(eff.entity)}${eff.quantity > 1 ? ` ×${eff.quantity}` : ''}` : 'Empty slot'}
         >
           {#if eff.entity !== -1}
@@ -281,7 +363,14 @@
             disabled={effectiveLevel(pc) <= 0}
             onclick={() => setLevel(pc, effectiveLevel(pc) - 1)}>&minus;</button
           >
-          <span class="t-mono level-val">{effectiveLevel(pc)}</span>
+          <input
+            class="field level-input"
+            type="number"
+            min="0"
+            max={maxSlotLevel}
+            value={effectiveLevel(pc)}
+            oninput={(e) => setLevel(pc, Number((e.currentTarget as HTMLInputElement).value))}
+          />
           <button
             class="icon-btn"
             aria-label="Raise slot level"
@@ -658,6 +747,56 @@
   .level-note {
     margin: -4px 0 0;
     padding: 0 2px;
+  }
+
+  .bulk {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 14px;
+    margin-bottom: 10px;
+  }
+
+  .bulk-count {
+    white-space: nowrap;
+  }
+
+  .bulk-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .bulk-set {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .bulk-input,
+  .level-input {
+    width: 62px;
+    text-align: center;
+  }
+
+  .bulk-hint {
+    margin: 0 0 10px;
+  }
+
+  .linkish {
+    background: none;
+    border: 0;
+    padding: 0 0 0 4px;
+    color: var(--accent);
+    cursor: pointer;
+    font: inherit;
+    text-decoration: underline;
+  }
+
+  .slot.selected {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
 
   .no-match {
