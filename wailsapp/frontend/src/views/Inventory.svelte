@@ -21,14 +21,13 @@
   // deleting fields the save format cannot express.
   let leafDraft = $state<number | null>(null);
   let diceDraft = $state<number | null>(null);
-  let slotsDraft = $state<number | null>(null);
+  let addSlotsDraft = $state(1);
 
   let pendingList = $derived(Object.values(invPending));
   let levelChangedCount = $derived(Object.keys(levelPending).length);
   let liveLeaf = $derived(fieldValue("Player0Money"));
   let liveDice = $derived(fieldValue("Player0RerollDice"));
-  let liveSlots = $derived(vm?.inventory?.slots ?? 0);
-  let slotsGrowth = $derived(slotsDraft !== null && slotsDraft > liveSlots ? slotsDraft - liveSlots : 0);
+  let addSlots = $state(0);
 
   let statChanges = $derived.by((): ChangeVM[] => {
     const out: ChangeVM[] = [];
@@ -66,7 +65,8 @@
       levelPending = {};
       leafDraft = null;
       diceDraft = null;
-      slotsDraft = null;
+      addSlots = 0;
+      addSlotsDraft = 1;
     } catch (e) {
       loadError = String(e);
     }
@@ -80,8 +80,8 @@
   // must be given every slot that should end up levelled, not just the
   // edited ones. Planned in Go so there is one implementation of the rule.
   async function slotCountChanges(): Promise<ChangeVM[]> {
-    if (slotsDraft === null || slotsDraft <= liveSlots) return [];
-    return api.PlanSlotCount(slotsDraft);
+    if (addSlots <= 0) return [];
+    return api.PlanAddSlots(addSlots);
   }
 
   async function levelChanges(): Promise<ChangeVM[]> {
@@ -162,31 +162,37 @@
           />
         </label>
         <label class="stat">
-          <span class="t-label">Inventory slots</span>
-          <input
-            class="field stat-input"
-            type="number"
-            min={liveSlots}
-            max="60"
-            value={slotsDraft ?? liveSlots}
-            oninput={(e) => (slotsDraft = Number(e.currentTarget.value))}
-          />
+          <span class="t-label">Add slots</span>
+          <div class="add-slots">
+            <input
+              class="field stat-input"
+              type="number"
+              min="1"
+              max="30"
+              bind:value={addSlotsDraft}
+            />
+            <button class="btn btn-secondary" onclick={() => (addSlots += Math.max(1, addSlotsDraft))}>
+              Grant
+            </button>
+          </div>
         </label>
         <p class="t-meta stat-note">
-          Slots only grow: the save has no way to express removing one. New slots are appended
-          six to a row, the same order the game fills them.
+          Capacity is a granted stat, not the shape of the grid: each grant appends an
+          INVENTORY_SLOT entry exactly as an in-game upgrade does. Grants stack, and there is
+          no way to take slots back.
+          {#if addSlots > 0}<strong>Staged: +{addSlots}.</strong>{/if}
         </p>
       </div>
       <InventoryEditor grid={vm.inventory} bind:invPending bind:levelPending bind:registryToggle />
     </div>
 
-    {#if pendingList.length > 0 || levelChangedCount > 0 || statChanges.length > 0 || slotsGrowth > 0}
+    {#if pendingList.length > 0 || levelChangedCount > 0 || statChanges.length > 0 || addSlots > 0}
       <div class="tray card">
         <span class="t-body tray-count">
           <strong class="tnum">{pendingList.length}</strong>
           {pendingList.length === 1 ? "slot" : "slots"} changed
-          {#if slotsGrowth > 0}
-            <span class="chip chip-accent">+{slotsGrowth} slots</span>
+          {#if addSlots > 0}
+            <span class="chip chip-accent">+{addSlots} slots</span>
           {/if}
           {#if statChanges.length > 0}
             <span class="chip chip-neutral">{statChanges.length} stat{statChanges.length === 1 ? "" : "s"}</span>
@@ -292,6 +298,11 @@
 
   .stat-input {
     width: 110px;
+  }
+
+  .add-slots {
+    display: flex;
+    gap: 8px;
   }
 
   .stat-note {

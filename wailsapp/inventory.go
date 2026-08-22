@@ -130,32 +130,40 @@ const gridWidth = 6
 // so this is a sanity bound rather than a game rule.
 const maxSlots = 60
 
-// planSlotCountWrites appends coordinates until the bag holds want slots,
-// in the same reading order the game uses. Only _Entity is written: a slot
-// that has never held an item carries no companions, which is exactly what
-// the fixtures show for untouched coordinates. Shrinking is not possible,
-// since removing a slot would mean deleting fields the format has no way
-// to express.
-func planSlotCountWrites(run *savefile.Document, want int) []ChangeVM {
-	_, _, exists := inventoryBounds(run)
-	have := len(exists)
-	if want > maxSlots {
-		want = maxSlots
-	}
-	out := []ChangeVM{}
-	for i := have; i < want; i++ {
-		x, y := i%gridWidth, i/gridWidth
-		if exists[inventoryCoord{x, y}] {
-			continue
-		}
-		out = append(out, ChangeVM{File: "run", Key: inventoryEntityKey(x, y), Value: "-1"})
-	}
-	return out
+// addedStatKey is one entry in the per-run list of granted stats, each
+// "NAME/VALUE". Inventory capacity is granted here, not implied by the
+// grid: an upgrade appends INVENTORY_SLOT/N and the game materialises the
+// coordinates itself when it needs them. Writing coordinates directly does
+// nothing, which an earlier version of this got wrong.
+func addedStatKey(n int) string {
+	return fmt.Sprintf("Player0AddedStatsInSession%d", n)
 }
 
-// PlanSlotCount returns the writes that grow the active slot's bag to want
-// slots, or nothing when it is already that big.
-func (a *App) PlanSlotCount(want int) []ChangeVM {
+const addedStatCountKey = "Player0AddedStatsInSessionCount"
+
+// maxAddedSlots caps a single grant. The real ceiling is unknown.
+const maxAddedSlots = 30
+
+// planAddSlotsWrites appends one INVENTORY_SLOT grant worth n slots.
+// Grants accumulate rather than merging, which is exactly what the game
+// does when two upgrades are bought in one run.
+func planAddSlotsWrites(run *savefile.Document, n int) []ChangeVM {
+	if n <= 0 {
+		return nil
+	}
+	if n > maxAddedSlots {
+		n = maxAddedSlots
+	}
+	count := intField(run, addedStatCountKey)
+	return []ChangeVM{
+		{File: "run", Key: addedStatKey(count), Value: fmt.Sprintf("INVENTORY_SLOT/%d", n)},
+		{File: "run", Key: addedStatCountKey, Value: fmt.Sprint(count + 1)},
+	}
+}
+
+// PlanAddSlots returns the writes granting n more inventory slots to the
+// active save.
+func (a *App) PlanAddSlots(n int) []ChangeVM {
 	saveDir, slot := a.target()
 	if saveDir == "" || slot == "" {
 		return nil
@@ -164,5 +172,5 @@ func (a *App) PlanSlotCount(want int) []ChangeVM {
 	if err != nil {
 		return nil
 	}
-	return planSlotCountWrites(runDoc, want)
+	return planAddSlotsWrites(runDoc, n)
 }

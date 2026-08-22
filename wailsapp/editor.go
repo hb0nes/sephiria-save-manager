@@ -272,7 +272,8 @@ var creatableFieldKeyRe = regexp.MustCompile(
 	`^(Player0Inventory\d+,\d+_(Entity|InstanceID|Quantity)` +
 		`|IssuedItemInstanceID\d+` +
 		`|Player0Inventory_FixedEngraving\d+_(Entity|Instance|EffectCount)` +
-		`|Player0Inventory_FixedEngraving\d+_Effect\d+_(Type|Param|X|Y))$`)
+		`|Player0Inventory_FixedEngraving\d+_Effect\d+_(Type|Param|X|Y)` +
+		`|Player0AddedStatsInSession\d+)$`)
 
 // setField sets an existing field. For the narrow key set creatableFieldKeyRe
 // allows, and only when doc has no such field yet, it appends a new int field
