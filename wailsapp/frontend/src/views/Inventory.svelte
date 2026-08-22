@@ -177,10 +177,10 @@
           </div>
         </label>
         <p class="t-meta stat-note">
-          Capacity is a granted stat, not the shape of the grid: each grant appends an
-          INVENTORY_SLOT entry exactly as an in-game upgrade does. Grants stack, and there is
-          no way to take slots back.
-          {#if addSlots > 0}<strong>Staged: +{addSlots}.</strong>{/if}
+          Capacity is a granted stat, not the shape of the grid, so the grid here will not grow
+          until the game loads the save and lays the new slots out itself. Grants stack, and
+          there is no way to take slots back.
+          {#if addSlots > 0}<strong>Staged: +{addSlots}, visible after the game reloads.</strong>{/if}
         </p>
       </div>
       <InventoryEditor grid={vm.inventory} bind:invPending bind:levelPending bind:registryToggle />

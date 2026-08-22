@@ -275,6 +275,10 @@ var creatableFieldKeyRe = regexp.MustCompile(
 		`|Player0Inventory_FixedEngraving\d+_Effect\d+_(Type|Param|X|Y)` +
 		`|Player0AddedStatsInSession\d+)$`)
 
+// creatableStringKeyRe is the subset of creatable keys whose fields are
+// xsd:string rather than xsd:int, such as the NAME/VALUE added-stats rows.
+var creatableStringKeyRe = regexp.MustCompile(`^Player0AddedStatsInSession\d+$`)
+
 // setField sets an existing field. For the narrow key set creatableFieldKeyRe
 // allows, and only when doc has no such field yet, it appends a new int field
 // instead: Document.Set (internal/savefile, frozen) never creates fields, and
@@ -287,6 +291,13 @@ func setField(doc *savefile.Document, key, value string) error {
 	}
 	if !creatableFieldKeyRe.MatchString(key) {
 		return fmt.Errorf("savefile: Set: unknown key %q", key)
+	}
+	// Most creatable keys are ints; the added-stats entries are strings of
+	// the form NAME/VALUE, so the new field has to carry the right type or
+	// the game reads a malformed document.
+	if creatableStringKeyRe.MatchString(key) {
+		doc.Fields = append(doc.Fields, savefile.Field{Key: key, Type: savefile.TypeString, Value: value})
+		return nil
 	}
 	if _, err := strconv.ParseInt(value, 10, 32); err != nil {
 		return fmt.Errorf("savefile: Set(%q): value %q is not a valid xsd:int: %w", key, value, err)

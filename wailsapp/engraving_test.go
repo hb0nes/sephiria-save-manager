@@ -199,3 +199,47 @@ func TestPlanAddSlotsRejectsNonPositiveAndCaps(t *testing.T) {
 		t.Errorf("uncapped grant %s", got[0].Value)
 	}
 }
+
+// The grant is a string field, not an int. Creating it as int made the
+// save fail outright with a parse error, so pin the created type here.
+func TestAddSlotsGrantIsCreatedAsAString(t *testing.T) {
+	run, err := savefile.Load(filepath.Join("testdata", "run_engraved.sav"), savefile.DefaultKey())
+	if err != nil {
+		t.Skipf("engraved fixture unavailable: %v", err)
+	}
+	// Start from a save with no grants at all, the case that failed.
+	if err := run.Set(addedStatCountKey, "0"); err != nil {
+		t.Fatalf("resetting count: %v", err)
+	}
+	writes := planAddSlotsWrites(run, 30)
+	for _, w := range writes {
+		if err := setField(run, w.Key, w.Value); err != nil {
+			t.Fatalf("applying %s=%s: %v", w.Key, w.Value, err)
+		}
+	}
+	raw, err := savefile.Encrypt(run.Render(), savefile.DefaultKey())
+	if err != nil {
+		t.Fatalf("encrypt: %v", err)
+	}
+	path := filepath.Join(t.TempDir(), "granted.sav")
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	reloaded, err := savefile.Load(path, savefile.DefaultKey())
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	f, ok := reloaded.Get(addedStatKey(0))
+	if !ok {
+		t.Fatal("grant missing after reload")
+	}
+	if f.Type != savefile.TypeString {
+		t.Errorf("grant type = %s, want string", f.Type)
+	}
+	if f.Value != "INVENTORY_SLOT/30" {
+		t.Errorf("grant value = %q", f.Value)
+	}
+	if got := intField(reloaded, addedStatCountKey); got != 1 {
+		t.Errorf("count = %d, want 1", got)
+	}
+}
