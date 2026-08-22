@@ -65,16 +65,29 @@
   let search = $state('');
   let quantityDraft = $state(1);
 
-  let matches = $derived.by(() => {
+  // The list grows as it is scrolled. A fixed cap silently hid every item
+  // past it, which with an alphabetical catalog meant nothing after C.
+  const pageSize = 60;
+  let visibleCount = $state(pageSize);
+
+  let filtered = $derived.by(() => {
     const q = search.trim().toLowerCase();
-    const pool = q ? catalogEntries.filter((e) => e.name.toLowerCase().includes(q)) : catalogEntries;
-    return pool.slice(0, 80);
+    return q ? catalogEntries.filter((e) => e.name.toLowerCase().includes(q)) : catalogEntries;
   });
+  let matches = $derived(filtered.slice(0, visibleCount));
+
+  function onListScroll(e: Event) {
+    const el = e.currentTarget as HTMLElement;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 160 && visibleCount < filtered.length) {
+      visibleCount = Math.min(visibleCount + pageSize, filtered.length);
+    }
+  }
 
   function openPicker(cell: InventoryCellVM) {
     if (!cell.exists) return;
     pickerCell = cell;
     search = '';
+    visibleCount = pageSize;
     const eff = effective(cell);
     quantityDraft = eff.entity !== -1 ? eff.quantity : 1;
   }
@@ -231,10 +244,10 @@
       <div class="search-row">
         <Icon name="search" size={14} />
         <!-- svelte-ignore a11y_autofocus -->
-        <input class="field" placeholder="Search 469 items by name..." bind:value={search} autofocus />
+        <input class="field" placeholder="Search {filtered.length} items by name..." bind:value={search} oninput={() => (visibleCount = pageSize)} autofocus />
       </div>
 
-      <div class="picker-list">
+      <div class="picker-list" onscroll={onListScroll}>
         {#each matches as item (item.id)}
           <button class="picker-row" onclick={() => pick(item.id)}>
             {#if item.icon && !failedIcons[item.id]}

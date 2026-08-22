@@ -9,6 +9,7 @@
 
   const navItems: Array<{ id: View; label: string; icon: string }> = [
     { id: 'timeline', label: 'Timeline', icon: 'history' },
+    { id: 'inventory', label: 'Inventory', icon: 'grid' },
     { id: 'editor', label: 'Editor', icon: 'sliders' },
     { id: 'settings', label: 'Settings', icon: 'keyboard' },
   ];

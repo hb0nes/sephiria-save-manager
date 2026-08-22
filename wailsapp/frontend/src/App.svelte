@@ -5,6 +5,7 @@
   import Icon from './lib/Icon.svelte';
   import Topbar from './views/Topbar.svelte';
   import Timeline from './views/Timeline.svelte';
+  import Inventory from './views/Inventory.svelte';
   import Editor from './views/Editor.svelte';
   import Settings from './views/Settings.svelte';
   import Setup from './views/Setup.svelte';
@@ -51,6 +52,8 @@
   <main>
     {#if S.view === 'timeline'}
       <Timeline />
+    {:else if S.view === 'inventory'}
+      <Inventory />
     {:else if S.view === 'editor'}
       <Editor />
     {:else}

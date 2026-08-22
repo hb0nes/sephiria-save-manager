@@ -13,7 +13,7 @@ import {
   type TimelineVM,
 } from './api';
 
-export type View = 'timeline' | 'editor' | 'settings';
+export type View = 'timeline' | 'inventory' | 'editor' | 'settings';
 
 export interface Toast {
   id: number;

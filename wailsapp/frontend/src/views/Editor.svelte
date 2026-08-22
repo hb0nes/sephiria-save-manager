@@ -4,7 +4,6 @@
   import { S, toast, refreshData, refreshState, itemName as catalogItemName } from '../lib/stores.svelte';
   import Icon from '../lib/Icon.svelte';
   import FieldControl from './FieldControl.svelte';
-  import InventoryEditor, { type InvPending } from './InventoryEditor.svelte';
 
   interface Pending {
     file: string;
@@ -25,50 +24,9 @@
   let raw = $state<RawFieldVM[] | null>(null);
   let rawSearch = $state('');
 
-  // Inventory editor state: a separate pending map,
-  // merged into the same save batch and the same confirm/tray flow.
-  let invPending = $state<Record<string, InvPending>>({});
-  let registryToggle = $state(false);
-
   let pendingList = $derived(Object.values(pending));
   let dangerCount = $derived(pendingList.filter((p) => p.danger).length);
-  let invPendingList = $derived(Object.values(invPending));
-  let totalPendingCount = $derived(pendingList.length + invPendingList.length);
-
-  function inventoryLabel(entity: number): string {
-    return catalogItemName(entity);
-  }
-
-  function invSlotChanges(p: InvPending): ChangeVM[] {
-    const entityKey = `Player0Inventory${p.x},${p.y}_Entity`;
-    if (p.entity === -1) {
-      return [{ file: 'run', key: entityKey, value: '-1' }];
-    }
-    return [
-      { file: 'run', key: entityKey, value: String(p.entity) },
-      { file: 'run', key: `Player0Inventory${p.x},${p.y}_Quantity`, value: String(p.quantity) },
-      { file: 'run', key: `Player0Inventory${p.x},${p.y}_InstanceID`, value: String(p.instanceId) },
-    ];
-  }
-
-  let invChangeVMs = $derived(invPendingList.flatMap(invSlotChanges));
-
-  // Only touched when the registry toggle is on, and only for slots that
-  // minted a fresh instance id this batch (the frontend notes: default is to
-  // leave IssuedItemInstanceID alone entirely).
-  let registryChangeVMs = $derived.by((): ChangeVM[] => {
-    if (!registryToggle || !vm) return [];
-    const minted = invPendingList.filter((p) => p.entity !== -1 && p.minted);
-    if (minted.length === 0) return [];
-    const base = vm.issuedItemInstanceIdCount;
-    const out: ChangeVM[] = minted.map((p, i) => ({
-      file: 'run',
-      key: `IssuedItemInstanceID${base + i}`,
-      value: String(p.instanceId),
-    }));
-    out.push({ file: 'run', key: 'IssuedItemInstanceIDCount', value: String(base + minted.length) });
-    return out;
-  });
+  let totalPendingCount = $derived(pendingList.length);
 
   let rawMatches = $derived.by(() => {
     if (!raw || rawSearch.trim().length < 2) return [];
@@ -82,7 +40,6 @@
       vm = await api.EditorLoad();
       activeGroup = vm.groups[0]?.name ?? '';
       pending = {};
-      invPending = {};
     } catch (e) {
       loadError = String(e);
     }
@@ -109,15 +66,12 @@
     try {
       const changes: ChangeVM[] = [
         ...pendingList.map((p) => ({ file: p.file, key: p.key, value: p.value })),
-        ...invChangeVMs,
-        ...registryChangeVMs,
       ];
       const res = await api.EditorSave(changes);
       confirming = false;
       if (res.status === 'ok') {
         toast('success', res.message);
         pending = {};
-        invPending = {};
         await load();
         await refreshData();
         await refreshState();
@@ -169,18 +123,6 @@
           <span class="count tnum">{g.fields.length}</span>
         </button>
       {/each}
-      {#if vm.hasInventory}
-        <button
-          class="nav-item"
-          class:active={activeGroup === '__inventory__'}
-          onclick={() => scrollTo('__inventory__')}
-        >
-          Inventory
-          {#if invPendingList.length > 0}
-            <span class="count tnum">{invPendingList.length}</span>
-          {/if}
-        </button>
-      {/if}
       <button class="nav-item" class:active={activeGroup === '__raw__'} onclick={openRaw}>
         All fields
         <span class="count"><Icon name="search" size={11} /></span>
@@ -255,13 +197,6 @@
         </section>
       {/each}
 
-      {#if vm.hasInventory}
-        <section id="group-__inventory__">
-          <h2 class="t-headline group-title">Inventory</h2>
-          <InventoryEditor grid={vm.inventory} bind:invPending bind:registryToggle />
-        </section>
-      {/if}
-
       <section id="group-__raw__">
         <h2 class="t-headline group-title">All fields</h2>
         <p class="t-meta town-note">
@@ -322,22 +257,29 @@
           {#if dangerCount > 0}
             <span class="chip chip-danger">{dangerCount} risky</span>
           {/if}
-          {#if invPendingList.length > 0}
-            <span class="chip chip-accent">{invPendingList.length} inventory</span>
+        </span>
+        <span class="t-meta">
+          {#if vm.gameRunning}
+            Sephiria is running. Close the game first, or it will overwrite this at its next autosave.
+          {:else}
+            Previous state is snapshotted first.
           {/if}
         </span>
-        <span class="t-meta">Previous state is snapshotted first.</span>
         <div class="tray-spacer"></div>
         <button
           class="btn btn-ghost"
           onclick={() => {
             pending = {};
-            invPending = {};
           }}
         >
           Discard
         </button>
-        <button class="btn btn-primary" disabled={vm.gameRunning || saving} onclick={() => (confirming = true)}>
+        <button
+          class="btn btn-primary"
+          disabled={vm.gameRunning || saving}
+          title={vm.gameRunning ? 'Close Sephiria first; the game overwrites edits at its next autosave.' : ''}
+          onclick={() => (confirming = true)}
+        >
           <Icon name="check" size={15} />
           Save changes
         </button>
@@ -375,28 +317,7 @@
             </span>
           </div>
         {/each}
-        {#each invPendingList as p (p.x + ',' + p.y)}
-          <div class="diff-row">
-            <span class="diff-label">
-              <Icon name="grid" size={12} />
-              Slot ({p.x}, {p.y})
-            </span>
-            <span class="t-mono diff-vals">
-              <span class="old">{inventoryLabel(p.original.entity)}</span>
-              <span class="arrow">-&gt;</span>
-              <span class="new">
-                {inventoryLabel(p.entity)}{#if p.entity !== -1 && p.quantity > 1}&nbsp;×{p.quantity}{/if}
-              </span>
-            </span>
-          </div>
-        {/each}
       </div>
-      {#if registryToggle && invPendingList.some((p) => p.entity !== -1 && p.minted)}
-        <p class="t-meta">
-          Also appends {invPendingList.filter((p) => p.entity !== -1 && p.minted).length} new id(s) to
-          IssuedItemInstanceID.
-        </p>
-      {/if}
       <p class="t-meta">A pre-edit snapshot preserves the current state; this is undoable.</p>
       <div class="modal-row">
         <button class="btn btn-ghost" onclick={() => (confirming = false)}>Back</button>
