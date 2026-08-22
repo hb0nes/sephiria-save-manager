@@ -33,6 +33,9 @@
   let liveLeaf = $derived(fieldValue("Player0Money"));
   let liveDice = $derived(fieldValue("Player0RerollDice"));
   let addSlots = $state(0);
+  // Slots the game has granted but not yet written coordinates for. Kept
+  // separate from addSlots so it survives the save that clears the grant.
+  let extraSlots = $state(0);
 
   let statChanges = $derived.by((): ChangeVM[] => {
     const out: ChangeVM[] = [];
@@ -62,11 +65,20 @@
     return 0;
   }
 
+  let lastDefined = $state(0);
+
   async function load() {
     loadError = "";
     staleOnDisk = false;
     try {
       vm = await api.EditorLoad();
+      // Once the game writes the coordinates, drop the speculation by however
+      // many real slots appeared, so the grid never double counts.
+      const defined = vm.inventory?.slots ?? 0;
+      if (lastDefined > 0 && defined > lastDefined) {
+        extraSlots = Math.max(0, extraSlots - (defined - lastDefined));
+      }
+      lastDefined = defined;
       invPending = {};
       levelPending = {};
       leafDraft = null;
@@ -129,6 +141,9 @@
       confirming = false;
       if (res.status === 'ok') {
         toast('success', res.message);
+        // A saved grant is not in the file as coordinates yet, so carry it
+        // forward as speculative slots until the game lays them out.
+        extraSlots += addSlots;
         invPending = {};
         levelPending = {};
         await load();
@@ -214,15 +229,32 @@
             </button>
           </div>
         </label>
+        <label class="stat">
+          <span class="t-label">Show extra</span>
+          <input
+            class="field stat-input"
+            type="number"
+            min="0"
+            max="60"
+            bind:value={extraSlots}
+          />
+        </label>
         <button class="btn btn-ghost reload-btn" onclick={load} title="Re-read the save from disk">Reload</button>
         <p class="t-meta stat-note">
-          Capacity is a granted stat, not the shape of the grid, so the grid here will not grow
-          until the game loads the save and lays the new slots out itself. Grants stack, and
-          there is no way to take slots back.
+          Capacity is a granted stat. The game only writes the new coordinates at its next
+          save, so granted slots are shown here speculatively until then and can be filled
+          straight away. "Show extra" reveals more by hand if a grant came from an earlier
+          session. Grants stack and cannot be taken back.
           {#if addSlots > 0}<strong>Staged: +{addSlots}, visible after the game reloads.</strong>{/if}
         </p>
       </div>
-      <InventoryEditor grid={vm.inventory} bind:invPending bind:levelPending bind:registryToggle />
+      <InventoryEditor
+        grid={vm.inventory}
+        bind:invPending
+        bind:levelPending
+        bind:registryToggle
+        extraSlots={extraSlots + addSlots}
+      />
     </div>
 
     {#if pendingList.length > 0 || levelChangedCount > 0 || statChanges.length > 0 || addSlots > 0}

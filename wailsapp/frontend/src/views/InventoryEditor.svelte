@@ -44,11 +44,13 @@
     invPending = $bindable({} as Record<string, InvPending>),
     levelPending = $bindable({} as Record<string, number>),
     registryToggle = $bindable(false),
+    extraSlots = 0,
   }: {
     grid: InventoryGridVM;
     invPending?: Record<string, InvPending>;
     levelPending?: Record<string, number>;
     registryToggle?: boolean;
+    extraSlots?: number;
   } = $props();
 
   const failedIcons = $state<Record<number, boolean>>({});
@@ -149,6 +151,35 @@
     closePicker();
   }
 
+  // The game only writes new coordinates at its next save, so a grant is
+  // visible in game long before it reaches the file. extraSlots appends
+  // speculative cells so items can be placed into them meanwhile; writing
+  // one creates the coordinate.
+  let definedCount = $derived(grid.cells.filter((c) => c.exists).length);
+  let displayCells = $derived.by((): InventoryCellVM[] => {
+    const byCoord = new Map(grid.cells.filter((c) => c.exists).map((c) => [key(c.x, c.y), c]));
+    const total = definedCount + Math.max(0, extraSlots);
+    const out: InventoryCellVM[] = [];
+    for (let i = 0; i < total; i++) {
+      const x = i % grid.width;
+      const y = Math.floor(i / grid.width);
+      const found = byCoord.get(key(x, y));
+      out.push(
+        found ?? {
+          x,
+          y,
+          exists: true,
+          entity: -1,
+          quantity: 0,
+          instanceId: 0,
+          hasInstanceId: false,
+          level: 0,
+        },
+      );
+    }
+    return out;
+  });
+
   let pickerHasPending = $derived(pickerCell ? key(pickerCell.x, pickerCell.y) in invPending : false);
 
   // Slot levels are staged separately from item edits: they are produced by
@@ -176,7 +207,7 @@
   let dragMoved = false;
   let dragStart: InventoryCellVM | null = null;
 
-  let selectedCells = $derived(grid.cells.filter((c) => c.exists && selection[key(c.x, c.y)]));
+  let selectedCells = $derived(displayCells.filter((c) => selection[key(c.x, c.y)]));
   let bulkDraft = $state(1);
 
   function startDrag(cell: InventoryCellVM, additive: boolean) {
@@ -219,7 +250,7 @@
 
   function selectAll() {
     const next: Record<string, true> = {};
-    for (const c of grid.cells) if (c.exists) next[key(c.x, c.y)] = true;
+    for (const c of displayCells) next[key(c.x, c.y)] = true;
     selection = next;
   }
 </script>
@@ -282,7 +313,7 @@
 
 <div class="grid-scroll">
   <div class="grid" style="--w:{grid.width}">
-    {#each grid.cells as cell (cell.x + ',' + cell.y)}
+    {#each displayCells as cell (cell.x + "," + cell.y)}
       {@const eff = effective(cell)}
       {@const isPending = key(cell.x, cell.y) in invPending}
       {@const lvl = effectiveLevel(cell)}
