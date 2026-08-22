@@ -65,3 +65,57 @@ func TestBuildCatalogAgainstRealGame(t *testing.T) {
 		t.Errorf("weapon 1123 = %q, want %q", name, "Red Snake Crush")
 	}
 }
+
+// TestBuildCatalogAndIconsAgainstRealGame is the phase 2 gate: icon
+// resolution and decoding must reproduce the Python/UnityPy oracle's
+// icon count. The full 475-icon pixel-for-pixel comparison against that
+// oracle was run separately (see the phase 2 report) since the oracle
+// snapshot itself is not something this repo commits; this test is the
+// lightweight, CI-safe half of that verification.
+func TestBuildCatalogAndIconsAgainstRealGame(t *testing.T) {
+	dir := requireRealGame(t)
+	iconsDir := t.TempDir()
+
+	var stages []string
+	cat, issues, err := BuildCatalogAndIcons(dir, iconsDir, func(p ImportProgress) {
+		if len(stages) == 0 || stages[len(stages)-1] != p.Stage {
+			stages = append(stages, p.Stage)
+		}
+	})
+	if err != nil {
+		t.Fatalf("BuildCatalogAndIcons: %v", err)
+	}
+
+	const wantWithIcon = 475
+	withIcon := 0
+	for _, e := range cat.Items {
+		if e.Icon {
+			withIcon++
+		}
+	}
+	if withIcon != wantWithIcon {
+		t.Errorf("items with icon = %d, want %d (rerun tools/itemextract if the game updated)", withIcon, wantWithIcon)
+	}
+	if len(issues) != len(cat.Items)-withIcon {
+		t.Errorf("len(issues) = %d, want %d (one per item without an icon)", len(issues), len(cat.Items)-withIcon)
+	}
+
+	entry, ok := cat.Items["1112"]
+	if !ok || !entry.Icon {
+		t.Fatalf("item 1112 = %+v, ok=%v, want an icon", entry, ok)
+	}
+	if info, err := os.Stat(filepath.Join(iconsDir, "1112.png")); err != nil || info.Size() == 0 {
+		t.Errorf("1112.png missing or empty: %v", err)
+	}
+
+	wantStages := []string{"scanning", "parsing catalog", "decoding icons"}
+	if len(stages) != len(wantStages) {
+		t.Errorf("progress stages = %v, want %v", stages, wantStages)
+	} else {
+		for i, s := range wantStages {
+			if stages[i] != s {
+				t.Errorf("progress stage %d = %q, want %q", i, stages[i], s)
+			}
+		}
+	}
+}

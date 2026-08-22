@@ -91,8 +91,9 @@ func scanItemDefs(files map[string]*SerializedFile) []scannedItem {
 }
 
 // BuildCatalog scans gameDataDir (a Sephiria_Data folder) for item
-// definitions and weapon names. Icon decoding is not performed here; see
-// ResolveIcons, which fills in each entry's Icon flag and writes PNGs.
+// definitions and weapon names, with every entry's Icon left false. See
+// BuildCatalogAndIcons for the real import path, which also decodes and
+// saves every resolvable icon.
 func BuildCatalog(gameDataDir string) (*Catalog, error) {
 	files, err := loadGameFiles(gameDataDir)
 	if err != nil {
@@ -119,4 +120,85 @@ func BuildCatalog(gameDataDir string) (*Catalog, error) {
 	}
 
 	return &Catalog{Items: entries, Weapons: loadWeaponNames(loc)}, nil
+}
+
+// ImportProgress reports one step of BuildCatalogAndIcons, so a caller
+// can show a real progress bar and a live decoded-icon count instead of
+// a spinner.
+type ImportProgress struct {
+	Stage string // "scanning" | "parsing catalog" | "decoding icons"
+	Done  int
+	Total int
+}
+
+// IconIssue records one item whose icon could not be produced, and why
+// -- the runtime analogue of the Python extractor's icon_missing list.
+type IconIssue struct {
+	ID     int
+	Name   string
+	Reason string
+}
+
+// BuildCatalogAndIcons is the real import path: it scans gameDataDir
+// once for item definitions and weapon names, and, for every item with
+// a resolvable icon, decodes and saves it to iconsOutDir/{id}.png
+// (created if needed). onProgress may be nil.
+func BuildCatalogAndIcons(gameDataDir, iconsOutDir string, onProgress func(ImportProgress)) (*Catalog, []IconIssue, error) {
+	if iconsOutDir == "" {
+		return nil, nil, fmt.Errorf("gameassets: iconsOutDir is required")
+	}
+	report := func(p ImportProgress) {
+		if onProgress != nil {
+			onProgress(p)
+		}
+	}
+
+	report(ImportProgress{Stage: "scanning"})
+	files, err := loadGameFiles(gameDataDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	loc, err := loadLocalization(gameDataDir)
+	if err != nil {
+		return nil, nil, fmt.Errorf("gameassets: reading localization: %w", err)
+	}
+
+	items := scanItemDefs(files)
+	report(ImportProgress{Stage: "parsing catalog", Done: len(items), Total: len(items)})
+
+	if err := os.MkdirAll(iconsOutDir, 0o755); err != nil {
+		return nil, nil, fmt.Errorf("gameassets: creating %s: %w", iconsOutDir, err)
+	}
+
+	entries := make(map[string]CatalogEntry, len(items))
+	var issues []IconIssue
+	for i, si := range items {
+		name := loc[si.def.NameKey]
+		if name == "" {
+			name = strings.ReplaceAll(si.def.Symbol, "_", " ")
+		}
+		entry := CatalogEntry{
+			Name:       name,
+			Symbol:     si.def.Symbol,
+			Rarity:     int(si.def.Rarity),
+			Categories: si.def.Categories,
+		}
+
+		img, why := resolveIcon(files, gameDataDir, si.fileName, si.def.IconFile, si.def.IconPath)
+		if img != nil {
+			path := filepath.Join(iconsOutDir, fmt.Sprintf("%d.png", si.def.ID))
+			if err := savePNG(path, img); err != nil {
+				issues = append(issues, IconIssue{ID: int(si.def.ID), Name: name, Reason: fmt.Sprintf("saving PNG: %v", err)})
+			} else {
+				entry.Icon = true
+			}
+		} else {
+			issues = append(issues, IconIssue{ID: int(si.def.ID), Name: name, Reason: why})
+		}
+
+		entries[strconv.Itoa(int(si.def.ID))] = entry
+		report(ImportProgress{Stage: "decoding icons", Done: i + 1, Total: len(items)})
+	}
+
+	return &Catalog{Items: entries, Weapons: loadWeaponNames(loc)}, issues, nil
 }
