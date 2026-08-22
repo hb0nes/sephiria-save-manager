@@ -22,24 +22,50 @@ import (
 	"os"
 )
 
-// The mark is a counter-clockwise arc arrow, the universal restore glyph,
-// in the forest theme's ground and accent. Flat colour only: gradients and
-// fine detail mush at 16px.
+// The mark is a floppy disk inside a counter-clockwise arrow: save, and
+// rewind. Colours follow Sephiria's own palette, earth and moss over a
+// near black ground, so the tool reads as belonging to the game.
 var (
-	ground = color.NRGBA{R: 0x10, G: 0x16, B: 0x0f, A: 0xff}
-	accent = color.NRGBA{R: 0xd9, G: 0xb4, B: 0x5f, A: 0xff}
+	cGround  = color.NRGBA{R: 0x10, G: 0x16, B: 0x0f, A: 0xff}
+	cArrow   = color.NRGBA{R: 0x7f, G: 0xc9, B: 0x5a, A: 0xff}
+	cOutline = color.NRGBA{R: 0x17, G: 0x1a, B: 0x14, A: 0xff}
+	cBody    = color.NRGBA{R: 0xe8, G: 0xe2, B: 0xd2, A: 0xff}
+	cShutter = color.NRGBA{R: 0x8d, G: 0x96, B: 0x86, A: 0xff}
+	cLabel   = color.NRGBA{R: 0x6f, G: 0xb0, B: 0x4e, A: 0xff}
 )
 
-// Glyph geometry in unit space, tuned by rendering every target size and
-// checking legibility at 16px.
+// floppy is drawn on a 16x16 grid so its edges stay square at any scale:
+// K outline, B body, S shutter, L label.
+var floppy = []string{
+	"................",
+	".KKKKKKKKKKKKKK.",
+	".KBBSSSSSSBBBBK.",
+	".KBBSKKKKSBBBBK.",
+	".KBBSKKKKSBBBBK.",
+	".KBBSSSSSSBBBBK.",
+	".KBBBBBBBBBBBBK.",
+	".KBBBBBBBBBBBBK.",
+	".KBLLLLLLLLLLBK.",
+	".KBLLLLLLLLLLBK.",
+	".KBLLLLLLLLLLBK.",
+	".KBLLLLLLLLLLBK.",
+	".KBLLLLLLLLLLBK.",
+	".KBBBBBBBBBBBBK.",
+	".KKKKKKKKKKKKKK.",
+	"................",
+}
+
+// Geometry in unit space, tuned by rendering every target size and
+// checking the arrow clears the floppy without touching it.
 const (
 	cornerRadius = 0.215
-	arcRadius    = 0.29
-	arcStroke    = 0.118
-	arcStartDeg  = 205
-	arcSweepDeg  = 292
-	headLenMul   = 1.60
+	arcRadius    = 0.395
+	arcStroke    = 0.090
+	arcStartDeg  = 200
+	arcSweepDeg  = 300
+	headLenMul   = 1.65
 	headHalfMul  = 0.72
+	floppySide   = 0.50
 	ss           = 8 // supersample factor per axis
 )
 
@@ -70,22 +96,38 @@ func main() {
 	}
 }
 
-// drawGlyph renders the icon at n x n: a rounded square in the forest
-// ground colour carrying a counter-clockwise arc arrow in the accent.
-// Drawn at ss times the target and box-filtered down for clean edges.
+// gridColour maps a floppy grid character to its colour.
+func gridColour(ch byte) (color.NRGBA, bool) {
+	switch ch {
+	case 'K':
+		return cOutline, true
+	case 'B':
+		return cBody, true
+	case 'S':
+		return cShutter, true
+	case 'L':
+		return cLabel, true
+	}
+	return color.NRGBA{}, false
+}
+
+// drawGlyph renders the icon at n x n. Everything is rasterised into a
+// buffer ss times larger and box-filtered down, which anti-aliases the
+// arrow without softening the floppy's square pixels at large sizes.
 func drawGlyph(n int) *image.NRGBA {
 	big := n * ss
 	buf := image.NewNRGBA(image.Rect(0, 0, big, big))
 
 	inner, outer := arcRadius-arcStroke/2, arcRadius+arcStroke/2
 	endA := (arcStartDeg + arcSweepDeg) * math.Pi / 180
-	// Arc end point and its tangent and radial axes, in screen coordinates
-	// where y grows downward.
+	// Arc end point with its tangent and radial axes, in screen
+	// coordinates where y grows downward.
 	hx, hy := 0.5+arcRadius*math.Cos(endA), 0.5-arcRadius*math.Sin(endA)
 	tx, ty := -math.Sin(endA), -math.Cos(endA)
 	rx, ry := math.Cos(endA), -math.Sin(endA)
 	tipLen := arcStroke * headLenMul
 	halfW := arcStroke * headLenMul * headHalfMul
+	lo := 0.5 - floppySide/2
 
 	for py := 0; py < big; py++ {
 		for px := 0; px < big; px++ {
@@ -94,14 +136,22 @@ func drawGlyph(n int) *image.NRGBA {
 			if !insideRoundedSquare(x, y, cornerRadius) {
 				continue
 			}
-			c := ground
+			c := cGround
+
+			gx := int((x - lo) / floppySide * 16)
+			gy := int((y - lo) / floppySide * 16)
+			if gx >= 0 && gx < 16 && gy >= 0 && gy < 16 {
+				if fc, ok := gridColour(floppy[gy][gx]); ok {
+					c = fc
+				}
+			}
+
 			dx, dy := x-0.5, 0.5-y
 			d := math.Hypot(dx, dy)
 			if d >= inner && d <= outer {
 				a := math.Atan2(dy, dx) * 180 / math.Pi
-				rel := math.Mod(a-arcStartDeg+720, 360)
-				if rel <= arcSweepDeg {
-					c = accent
+				if math.Mod(a-arcStartDeg+720, 360) <= arcSweepDeg {
+					c = cArrow
 				}
 			}
 			// Arrow head: isoceles triangle, base across the arc's end,
@@ -110,7 +160,7 @@ func drawGlyph(n int) *image.NRGBA {
 			along := ax*tx + ay*ty
 			across := ax*rx + ay*ry
 			if along >= 0 && along <= tipLen && math.Abs(across) <= halfW*(1-along/tipLen) {
-				c = accent
+				c = cArrow
 			}
 			buf.SetNRGBA(px, py, c)
 		}
@@ -130,9 +180,9 @@ func insideRoundedSquare(x, y, r float64) bool {
 	return dx*dx+dy*dy <= r*r
 }
 
-// downsample box-filters the ss-times oversampled buffer to n x n,
-// averaging colour weighted by alpha so transparent pixels do not drag
-// the edges toward black.
+// downsample box-filters the oversampled buffer to n x n, averaging
+// colour weighted by alpha so transparent pixels do not drag the edges
+// toward black.
 func downsample(src *image.NRGBA, n int) *image.NRGBA {
 	dst := image.NewNRGBA(image.Rect(0, 0, n, n))
 	for y := 0; y < n; y++ {

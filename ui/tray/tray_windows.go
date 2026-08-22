@@ -54,7 +54,8 @@ const (
 	lrDefaultSize   = 0x00000040
 	lrShared        = 0x00008000
 	idiApplication  = 32512
-	iconResourceID1 = 1 // see loadAppIcon's doc comment
+	iconResourceID1 = 1  // last-resort id; see loadAppIcon
+	rtGroupIcon     = 14 // RT_GROUP_ICON
 
 	menuIDShow     = 1001
 	menuIDSnapshot = 1002
@@ -89,6 +90,7 @@ var (
 	procPostQuitMessage     = user32.NewProc("PostQuitMessage")
 	procPostMessageW        = user32.NewProc("PostMessageW")
 	procLoadImageW          = user32.NewProc("LoadImageW")
+	procEnumResourceNamesW  = kernel32.NewProc("EnumResourceNamesW")
 	procCreatePopupMenu     = user32.NewProc("CreatePopupMenu")
 	procDestroyMenu         = user32.NewProc("DestroyMenu")
 	procAppendMenuW         = user32.NewProc("AppendMenuW")
@@ -485,20 +487,38 @@ func appendMenuString(hMenu uintptr, id uint32, text string) {
 	procAppendMenuW.Call(hMenu, mfString, uintptr(id), uintptr(unsafe.Pointer(ptr)))
 }
 
+// firstIconGroupID returns the lowest integer RT_GROUP_ICON id embedded in
+// the module, or 0 if there is none. Toolchains number it differently:
+// goversioninfo uses 1 for the Gio build, Wails uses 3. Enumerating avoids
+// hardcoding either. String-named resources (ids at or above 0x10000 are
+// pointers, not numbers) are skipped since LoadImageW is called by id.
+func firstIconGroupID(hInstance windows.Handle) uintptr {
+	var best uintptr
+	cb := windows.NewCallback(func(mod, typ, name, param uintptr) uintptr {
+		if name < 0x10000 && (best == 0 || name < best) {
+			best = name
+		}
+		return 1 // keep enumerating
+	})
+	procEnumResourceNamesW.Call(uintptr(hInstance), rtGroupIcon, cb, 0)
+	return best
+}
+
 // loadAppIcon loads this exe's own embedded application icon via
 // LoadImageW against its own module handle, falling back to the stock
-// IDI_APPLICATION icon if that resource is missing (e.g. a dev build run
-// without the .syso linked in). SephiriaSaveManager.exe embeds its icon
-// via goversioninfo (see versioninfo.json, resource_windows_amd64.syso
-// and tools/genicon); goversioninfo places the icon's RT_GROUP_ICON at
-// resource ID 1, the same convention MSVC's default .rc/.ico embedding
-// uses, hence iconResourceID1 here. The fallback means a missing or
-// differently numbered resource degrades to a visible, if generic, tray
-// icon rather than a failure to start the tray at all.
+// IDI_APPLICATION icon if there is no usable icon resource (e.g. a dev
+// build run without one linked in). The resource id is discovered rather
+// than assumed: the Gio build embeds via goversioninfo at id 1 and the
+// Wails build embeds at id 3, and hardcoding 1 left the Wails tray
+// showing the generic Windows icon.
 func loadAppIcon(hInstance windows.Handle) windows.Handle {
+	id := firstIconGroupID(hInstance)
+	if id == 0 {
+		id = iconResourceID1
+	}
 	h, _, _ := procLoadImageW.Call(
 		uintptr(hInstance),
-		uintptr(iconResourceID1),
+		id,
 		imageIcon,
 		0, 0,
 		lrDefaultSize,
