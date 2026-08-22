@@ -23,6 +23,18 @@ export type InventoryGridVM = main.InventoryGridVM;
 export type InventoryCellVM = main.InventoryCellVM;
 export type AssetsVM = main.AssetsVM;
 export type CatalogEntryVM = main.CatalogEntryVM;
+export type DetectResultVM = main.DetectResultVM;
+export type ValidateGameFolderVM = main.ValidateGameFolderVM;
+
+// Not a Go binding parameter/return type (it is only ever the payload
+// of the "import-progress" event, which wails' generator does not scan
+// for), so there is no main.ImportProgressVM to import -- this mirrors
+// its JSON shape by hand.
+export interface ImportProgressVM {
+  stage: string;
+  done: number;
+  total: number;
+}
 
 export const hasBackend = typeof (window as any).go !== 'undefined';
 

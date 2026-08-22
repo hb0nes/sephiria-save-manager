@@ -38,6 +38,10 @@ type Object struct {
 // SerializedFile is a parsed v22 container.
 type SerializedFile struct {
 	Endian binary.ByteOrder
+	// UnityVersion is the editor build that produced the file, e.g.
+	// "6000.3.21f1". Used to report the detected game version, since
+	// Sephiria_Data/app.info holds only the company and product name.
+	UnityVersion string
 	// Objects indexes every object in the file by path ID.
 	Objects map[int64]Object
 	// Externals is the file's dependency table, in order (1-based PPtr
@@ -105,7 +109,8 @@ func ParseSerializedFile(raw []byte) (*SerializedFile, error) {
 	r := newReader(raw, endian)
 	r.pos = headerEnd
 
-	if _, err := r.cstr(); err != nil { // unity_version
+	unityVersion, err := r.cstr()
+	if err != nil {
 		return nil, fmt.Errorf("gameassets: reading unity version: %w", err)
 	}
 	if _, err := r.i32(); err != nil { // target_platform
@@ -231,7 +236,7 @@ func ParseSerializedFile(raw []byte) (*SerializedFile, error) {
 	// Ref types and user information follow; nothing here needs them, so
 	// parsing stops.
 
-	return &SerializedFile{Endian: endian, Objects: objects, Externals: externals, data: raw}, nil
+	return &SerializedFile{Endian: endian, UnityVersion: unityVersion, Objects: objects, Externals: externals, data: raw}, nil
 }
 
 // externalBaseName reduces an external file entry's path (which may be

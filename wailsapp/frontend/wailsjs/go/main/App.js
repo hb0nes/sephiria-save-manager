@@ -18,6 +18,10 @@ export function Detail(arg1) {
   return window['go']['main']['App']['Detail'](arg1);
 }
 
+export function DetectGameFolder() {
+  return window['go']['main']['App']['DetectGameFolder']();
+}
+
 export function EditorLoad() {
   return window['go']['main']['App']['EditorLoad']();
 }
@@ -36,6 +40,10 @@ export function GameRunning() {
 
 export function HideWindow() {
   return window['go']['main']['App']['HideWindow']();
+}
+
+export function ImportAssets(arg1) {
+  return window['go']['main']['App']['ImportAssets'](arg1);
 }
 
 export function Live() {
@@ -132,4 +140,8 @@ export function ToggleMaximise() {
 
 export function Undo(arg1) {
   return window['go']['main']['App']['Undo'](arg1);
+}
+
+export function ValidateGameFolder(arg1) {
+  return window['go']['main']['App']['ValidateGameFolder'](arg1);
 }

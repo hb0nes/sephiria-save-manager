@@ -397,6 +397,20 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class DetectResultVM {
+	    found: string;
+	    candidates: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new DetectResultVM(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.found = source["found"];
+	        this.candidates = source["candidates"];
+	    }
+	}
 	export class EditorFieldVM {
 	    key: string;
 	    label: string;
@@ -657,6 +671,22 @@ export namespace main {
 		    }
 		    return a;
 		}
+	}
+	export class ValidateGameFolderVM {
+	    valid: boolean;
+	    gameVersion: string;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ValidateGameFolderVM(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.valid = source["valid"];
+	        this.gameVersion = source["gameVersion"];
+	        this.error = source["error"];
+	    }
 	}
 
 }

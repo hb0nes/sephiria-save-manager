@@ -10,6 +10,8 @@ export function DeleteSnapshot(arg1:string):Promise<void>;
 
 export function Detail(arg1:string):Promise<main.DetailVM>;
 
+export function DetectGameFolder():Promise<main.DetectResultVM>;
+
 export function EditorLoad():Promise<main.EditorVM>;
 
 export function EditorRaw():Promise<Array<main.RawFieldVM>>;
@@ -19,6 +21,8 @@ export function EditorSave(arg1:Array<main.ChangeVM>):Promise<main.ActionResult>
 export function GameRunning():Promise<boolean>;
 
 export function HideWindow():Promise<void>;
+
+export function ImportAssets(arg1:string):Promise<void>;
 
 export function Live():Promise<main.LiveVM>;
 
@@ -67,3 +71,5 @@ export function Timeline():Promise<main.TimelineVM>;
 export function ToggleMaximise():Promise<void>;
 
 export function Undo(arg1:boolean):Promise<main.ActionResult>;
+
+export function ValidateGameFolder(arg1:string):Promise<main.ValidateGameFolderVM>;

@@ -266,9 +266,34 @@ export const mockEvents = {
 const ok = (message: string, snapshot?: unknown) =>
   Promise.resolve({ status: 'ok', message, snapshot });
 
+const mockGamePath = 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Sephiria';
+
 export const mockApi = {
   State: () => Promise.resolve(structuredClone(state)),
   AssetsCatalog: () => Promise.resolve(structuredClone(assets)),
+  DetectGameFolder: () => Promise.resolve({ found: mockGamePath, candidates: [mockGamePath] }),
+  ValidateGameFolder: (path: string) =>
+    Promise.resolve(
+      /sephiria/i.test(path)
+        ? { valid: true, gameVersion: '6000.3.21f1', error: '' }
+        : { valid: false, gameVersion: '', error: `"${path}" does not look like a Sephiria install.` },
+    ),
+  ImportAssets: async (path: string) => {
+    const steps: Array<{ stage: string; done: number; total: number }> = [
+      { stage: 'scanning', done: 0, total: 0 },
+      { stage: 'parsing catalog', done: 477, total: 477 },
+      { stage: 'decoding icons', done: 160, total: 477 },
+      { stage: 'decoding icons', done: 477, total: 477 },
+      { stage: 'finishing', done: 0, total: 0 },
+    ];
+    for (const s of steps) {
+      await new Promise((r) => setTimeout(r, 150));
+      mockEvents.emit('import-progress', s);
+    }
+    assets.imported = true;
+    assets.meta = { gamePath: path, gameVersion: '6000.3.21f1', importedAt: new Date().toISOString(), itemCount: 477 };
+    return Promise.resolve();
+  },
   Timeline: () => Promise.resolve(structuredClone(timeline)),
   Live: () => Promise.resolve(structuredClone(live)),
   Detail: (id: string) => Promise.resolve({ ...structuredClone(detail), id }),
