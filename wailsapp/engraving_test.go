@@ -243,3 +243,45 @@ func TestAddSlotsGrantIsCreatedAsAString(t *testing.T) {
 		t.Errorf("count = %d, want 1", got)
 	}
 }
+
+func TestPlanStatGrantsAppendsOnePerStat(t *testing.T) {
+	run, err := savefile.Load(filepath.Join("testdata", "run_engraved.sav"), savefile.DefaultKey())
+	if err != nil {
+		t.Skipf("engraved fixture unavailable: %v", err)
+	}
+	if err := run.Set(addedStatCountKey, "2"); err != nil {
+		t.Fatalf("seeding count: %v", err)
+	}
+	writes := planStatGrantWrites(run, []StatGrantRequest{
+		{Name: "LUCK", Value: 12},
+		{Name: "NEGOTIATION", Value: -19}, // the game itself produces negatives
+		{Name: "NOT_A_STAT", Value: 5},    // must be dropped
+		{Name: "CRITICAL", Value: 0},      // no-op, must be dropped
+	})
+	if len(writes) != 3 {
+		t.Fatalf("got %d writes, want 2 grants plus the count", len(writes))
+	}
+	if writes[0].Key != addedStatKey(2) || writes[0].Value != "LUCK/12" {
+		t.Errorf("first grant = %s=%s", writes[0].Key, writes[0].Value)
+	}
+	if writes[1].Key != addedStatKey(3) || writes[1].Value != "NEGOTIATION/-19" {
+		t.Errorf("second grant = %s=%s", writes[1].Key, writes[1].Value)
+	}
+	if writes[2].Key != addedStatCountKey || writes[2].Value != "4" {
+		t.Errorf("count write = %s=%s, want %s=4", writes[2].Key, writes[2].Value, addedStatCountKey)
+	}
+}
+
+func TestGrantableStatsCoverTheStatsScreen(t *testing.T) {
+	// Every stat the game's Common Stats tab shows must be offerable.
+	for _, want := range []string{
+		"MAX_HP", "MAX_MP", "MP_REGEN", "DEFENSE", "TOUGHNESS", "EVASION",
+		"CRITICAL", "CRITICAL_DAMAGE_RATE", "ATTACK_SPEED", "MOVE_SPEED",
+		"DASH_RECOVERY_SPEED", "NEGOTIATION", "LUCK", "EXP_DROP", "LEAF_DROP",
+		"LEVEL_UP_HEAL",
+	} {
+		if !isGrantableStat(want) {
+			t.Errorf("%s is missing from the offered stats", want)
+		}
+	}
+}

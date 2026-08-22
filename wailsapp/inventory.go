@@ -174,3 +174,91 @@ func (a *App) PlanAddSlots(n int) []ChangeVM {
 	}
 	return planAddSlotsWrites(runDoc, n)
 }
+
+// StatGrantVM is one grantable stat: the enum name the save stores and a
+// label matching what the game's own stats screen calls it.
+type StatGrantVM struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+	Hint  string `json:"hint"`
+}
+
+// grantableStats mirrors the game's Common Stats screen, in its order.
+// The names come from the enum in resources.assets; the labels come from
+// the localization, which is why Barter maps to NEGOTIATION.
+var grantableStats = []StatGrantVM{
+	{"MAX_HP", "Max HP", ""},
+	{"MAX_MP", "Max MP", ""},
+	{"MP_REGEN", "MP regeneration", ""},
+	{"DEFENSE", "Defense", ""},
+	{"TOUGHNESS", "Toughness", ""},
+	{"EVASION", "Evasion", ""},
+	{"CRITICAL", "Critical chance", "shown as a percentage in game"},
+	{"CRITICAL_DAMAGE_RATE", "Critical damage", "shown as a percentage in game"},
+	{"ATTACK_SPEED", "Attack speed", "shown as a percentage in game"},
+	{"MOVE_SPEED", "Move speed", "shown as a percentage in game"},
+	{"DASH_RECOVERY_SPEED", "Dash recovery speed", "shown as a percentage in game"},
+	{"NEGOTIATION", "Barter", ""},
+	{"LUCK", "Luck", ""},
+	{"EXP_DROP", "Experience drop", "shown as a percentage in game"},
+	{"LEAF_DROP", "Leaf drop", "shown as a percentage in game"},
+	{"LEVEL_UP_HEAL", "HP restored on level up", "shown as a percentage in game"},
+	{"MAX_DICE", "Max dice", ""},
+	{"DASH_COUNT", "Dash count", ""},
+	{"STARTING_MONEY", "Starting leaf", ""},
+	{"SUB_BAG_SLOT", "Sub bag slots", ""},
+}
+
+// GrantableStats lists the stats the editor offers.
+func (a *App) GrantableStats() []StatGrantVM { return grantableStats }
+
+// planStatGrantWrites appends one grant per requested stat, exactly as an
+// in-game pickup does. Values may be negative, which the game itself
+// produces (a Barter of -19 was observed on a real save).
+func planStatGrantWrites(run *savefile.Document, grants []StatGrantRequest) []ChangeVM {
+	count := intField(run, addedStatCountKey)
+	out := []ChangeVM{}
+	for _, g := range grants {
+		if g.Value == 0 || !isGrantableStat(g.Name) {
+			continue
+		}
+		out = append(out, ChangeVM{
+			File:  "run",
+			Key:   addedStatKey(count),
+			Value: fmt.Sprintf("%s/%d", g.Name, g.Value),
+		})
+		count++
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return append(out, ChangeVM{File: "run", Key: addedStatCountKey, Value: fmt.Sprint(count)})
+}
+
+func isGrantableStat(name string) bool {
+	for _, s := range grantableStats {
+		if s.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// StatGrantRequest is one requested stat change from the frontend.
+type StatGrantRequest struct {
+	Name  string `json:"name"`
+	Value int    `json:"value"`
+}
+
+// PlanStatGrants returns the writes granting the requested stat changes.
+func (a *App) PlanStatGrants(grants []StatGrantRequest) []ChangeVM {
+	saveDir, slot := a.target()
+	if saveDir == "" || slot == "" {
+		return nil
+	}
+	_, runDoc, err := a.loadLivePair(saveDir, slot)
+	if err != nil {
+		return nil
+	}
+	return planStatGrantWrites(runDoc, grants)
+}

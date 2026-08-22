@@ -6,6 +6,7 @@
   import { S, toast, refreshData, refreshState } from '../lib/stores.svelte';
   import { slotChanges, registryChanges } from '../lib/inventory';
   import Icon from '../lib/Icon.svelte';
+  import StatGrants from "./StatGrants.svelte";
   import InventoryEditor, { type InvPending } from './InventoryEditor.svelte';
 
   let vm = $state<EditorVM | null>(null);
@@ -36,6 +37,7 @@
   // Slots the game has granted but not yet written coordinates for. Kept
   // separate from addSlots so it survives the save that clears the grant.
   let extraSlots = $state(0);
+  let statGrantDrafts = $state<Record<string, number>>({});
 
   let statChanges = $derived.by((): ChangeVM[] => {
     const out: ChangeVM[] = [];
@@ -85,6 +87,7 @@
       diceDraft = null;
       addSlots = 0;
       addSlotsDraft = 1;
+      statGrantDrafts = {};
     } catch (e) {
       loadError = String(e);
     }
@@ -104,6 +107,14 @@
   // Levels are produced by rewriting the whole engraving list, so the plan
   // must be given every slot that should end up levelled, not just the
   // edited ones. Planned in Go so there is one implementation of the rule.
+  async function statGrantChanges(): Promise<ChangeVM[]> {
+    const grants = Object.entries(statGrantDrafts)
+      .filter(([, v]) => v !== 0)
+      .map(([name, value]) => ({ name, value }));
+    if (grants.length === 0) return [];
+    return api.PlanStatGrants(grants);
+  }
+
   async function slotCountChanges(): Promise<ChangeVM[]> {
     if (addSlots <= 0) return [];
     return api.PlanAddSlots(addSlots);
@@ -118,8 +129,13 @@
     return api.PlanSlotLevels(desired);
   }
 
+  let statGrantCount = $derived(Object.values(statGrantDrafts).filter((v) => v !== 0).length);
   let hasPending = $derived(
-    pendingList.length > 0 || levelChangedCount > 0 || statChanges.length > 0 || addSlots > 0,
+    pendingList.length > 0 ||
+      levelChangedCount > 0 ||
+      statChanges.length > 0 ||
+      addSlots > 0 ||
+      statGrantCount > 0,
   );
 
   async function onWindowFocus() {
@@ -137,6 +153,7 @@
         ...changes,
         ...(await levelChanges()),
         ...(await slotCountChanges()),
+        ...(await statGrantChanges()),
       ]);
       confirming = false;
       if (res.status === 'ok') {
@@ -248,6 +265,8 @@
           {#if addSlots > 0}<strong>Staged: +{addSlots}, visible after the game reloads.</strong>{/if}
         </p>
       </div>
+      <StatGrants bind:drafts={statGrantDrafts} />
+
       <InventoryEditor
         grid={vm.inventory}
         bind:invPending
@@ -257,13 +276,16 @@
       />
     </div>
 
-    {#if pendingList.length > 0 || levelChangedCount > 0 || statChanges.length > 0 || addSlots > 0}
+    {#if hasPending}
       <div class="tray card">
         <span class="t-body tray-count">
           <strong class="tnum">{pendingList.length}</strong>
           {pendingList.length === 1 ? "slot" : "slots"} changed
           {#if addSlots > 0}
             <span class="chip chip-accent">+{addSlots} slots</span>
+          {/if}
+          {#if statGrantCount > 0}
+            <span class="chip chip-good">{statGrantCount} stat grants</span>
           {/if}
           {#if statChanges.length > 0}
             <span class="chip chip-neutral">{statChanges.length} stat{statChanges.length === 1 ? "" : "s"}</span>

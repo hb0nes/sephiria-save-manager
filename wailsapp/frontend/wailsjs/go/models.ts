@@ -660,6 +660,36 @@ export namespace main {
 	}
 	
 	
+	export class StatGrantRequest {
+	    name: string;
+	    value: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new StatGrantRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.value = source["value"];
+	    }
+	}
+	export class StatGrantVM {
+	    name: string;
+	    label: string;
+	    hint: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StatGrantVM(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.label = source["label"];
+	        this.hint = source["hint"];
+	    }
+	}
 	export class TimelineVM {
 	    slot: string;
 	    runs: RunGroupVM[];

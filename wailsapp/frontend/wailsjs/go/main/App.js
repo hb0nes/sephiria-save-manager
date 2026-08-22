@@ -42,6 +42,10 @@ export function GameRunning() {
   return window['go']['main']['App']['GameRunning']();
 }
 
+export function GrantableStats() {
+  return window['go']['main']['App']['GrantableStats']();
+}
+
 export function HideWindow() {
   return window['go']['main']['App']['HideWindow']();
 }
@@ -72,6 +76,10 @@ export function PlanAddSlots(arg1) {
 
 export function PlanSlotLevels(arg1) {
   return window['go']['main']['App']['PlanSlotLevels'](arg1);
+}
+
+export function PlanStatGrants(arg1) {
+  return window['go']['main']['App']['PlanStatGrants'](arg1);
 }
 
 export function Quit() {

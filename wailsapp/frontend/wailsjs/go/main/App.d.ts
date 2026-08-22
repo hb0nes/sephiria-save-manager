@@ -22,6 +22,8 @@ export function EditorSave(arg1:Array<main.ChangeVM>):Promise<main.ActionResult>
 
 export function GameRunning():Promise<boolean>;
 
+export function GrantableStats():Promise<Array<main.StatGrantVM>>;
+
 export function HideWindow():Promise<void>;
 
 export function ImportAssets(arg1:string):Promise<void>;
@@ -37,6 +39,8 @@ export function OpenSnapshotsFolder():Promise<void>;
 export function PlanAddSlots(arg1:number):Promise<Array<main.ChangeVM>>;
 
 export function PlanSlotLevels(arg1:Array<main.SlotLevelVM>):Promise<Array<main.ChangeVM>>;
+
+export function PlanStatGrants(arg1:Array<main.StatGrantRequest>):Promise<Array<main.ChangeVM>>;
 
 export function Quit():Promise<void>;
 
