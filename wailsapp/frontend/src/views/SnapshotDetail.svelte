@@ -1,24 +1,15 @@
 <script lang="ts">
   import type { DetailVM, SnapshotVM } from '../lib/api';
   import { api } from '../lib/api';
-  import { S, requestRestore, refreshData, toast } from '../lib/stores.svelte';
+  import { S, requestRestore, refreshData, toast, itemName as catalogItemName, weaponName } from '../lib/stores.svelte';
   import { formatBytes } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
-  import weaponNames from '../lib/generated/weapons.json';
-  import itemCatalog from '../lib/generated/items.json';
 
-  interface CatalogEntry {
-    name: string;
-    symbol: string;
-    rarity: number;
-    categories: string[];
-    icon: boolean;
-  }
-  const catalog = itemCatalog as Record<string, CatalogEntry>;
+  let catalog = $derived(S.assets?.items ?? {});
   const failedIcons = $state<Record<number, boolean>>({});
 
   function cellTitle(entity: number, quantity: number): string {
-    const name = catalog[String(entity)]?.name ?? `Entity ${entity}`;
+    const name = catalogItemName(entity);
     return quantity > 1 ? `${name} ×${quantity}` : name;
   }
 
@@ -96,8 +87,8 @@
           </div>
           <div class="fact">
             <span class="t-label"><Icon name="sword" size={11} /> Weapon</span>
-            {#if (weaponNames as Record<string, string>)[String(detail.weaponId)]}
-              <span>{(weaponNames as Record<string, string>)[String(detail.weaponId)]}</span>
+            {#if weaponName(detail.weaponId)}
+              <span>{weaponName(detail.weaponId)}</span>
             {:else}
               <span class="t-mono">#{detail.weaponId}</span>
             {/if}
@@ -135,7 +126,7 @@
                   {#if catalog[String(cell.entity)]?.icon && !failedIcons[cell.entity]}
                     <img
                       class="cell-img"
-                      src="/items/{cell.entity}.png"
+                      src="/assets/items/{cell.entity}.png"
                       alt={catalog[String(cell.entity)]?.name ?? String(cell.entity)}
                       onerror={() => (failedIcons[cell.entity] = true)}
                     />

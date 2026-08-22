@@ -33,6 +33,10 @@ func main() {
 		BackgroundColour:  &options.RGBA{R: 16, G: 22, B: 15, A: 1},
 		AssetServer: &assetserver.Options{
 			Assets: assets,
+			// Falls back to the runtime-imported assets directory (icon
+			// PNGs) for any GET request the embedded frontend bundle
+			// doesn't have, e.g. /assets/items/1234.png.
+			Handler: assetsFileHandler(),
 		},
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId:               "SephiriaSaveManager-8c4e1f52",

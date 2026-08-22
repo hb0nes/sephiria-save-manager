@@ -226,6 +226,30 @@ const editor = {
   ],
 };
 
+// A small hand-written catalog covering the entity/weapon ids the mock
+// fixtures above reference, standing in for a real runtime import.
+const assets = {
+  imported: true,
+  items: {
+    '2058': { name: 'Restorative Potion', symbol: 'Potion_Heal', rarity: 0, categories: ['CONSUMABLE'], icon: false },
+    '1032': { name: 'Faded Shield Crest', symbol: 'ShieldCrest_Faded', rarity: 1, categories: ['STURDY'], icon: false },
+    '1151': { name: "Nebbiolo's Stubbornness", symbol: 'Wine_Nebbiolo', rarity: 2, categories: [], icon: false },
+    '1009': { name: 'Apple Juice', symbol: 'Juice_Apple', rarity: 0, categories: ['CONSUMABLE'], icon: false },
+    '2053': { name: 'Large Blue Potion', symbol: 'Potion_Blue_Large', rarity: 1, categories: ['CONSUMABLE'], icon: false },
+    '1304': { name: 'Rusty Tsuba', symbol: 'Tsuba_Rusty', rarity: 1, categories: [], icon: false },
+    '1289': { name: "Master's Tsuba", symbol: 'Tsuba_Master', rarity: 3, categories: [], icon: false },
+    '2027': { name: 'Small Blue Potion', symbol: 'Potion_Blue_Small', rarity: 0, categories: ['CONSUMABLE'], icon: false },
+    '1067': { name: 'Focus Potion', symbol: 'Potion_Focus', rarity: 1, categories: ['CONSUMABLE'], icon: false },
+    '1185': { name: "Duelist's Epaulette", symbol: 'Epaulette_Duelist', rarity: 2, categories: [], icon: false },
+    '1213': { name: 'Dull Resonance Stone', symbol: 'ResonanceStone_Dull', rarity: 1, categories: [], icon: false },
+    '3002': { name: 'Absolute Ring', symbol: 'SweepRange_Enhanced', rarity: 3, categories: ['STURDY'], icon: false },
+    '3018': { name: 'Oath of the Vampire Lord', symbol: 'Oath_VampireLord', rarity: 4, categories: [], icon: false },
+    '1088': { name: 'BlankCheck', symbol: 'BlankCheck', rarity: 2, categories: [], icon: false },
+  } as Record<string, { name: string; symbol: string; rarity: number; categories: string[]; icon: boolean }>,
+  weapons: { '1123': 'Red Snake Crush' } as Record<string, string>,
+  meta: { gamePath: 'C:\\...\\Sephiria', gameVersion: '6000.3.21f1', importedAt: new Date(now).toISOString(), itemCount: 477 },
+};
+
 const listeners = new Map<string, Array<(...data: any[]) => void>>();
 
 export const mockEvents = {
@@ -244,6 +268,7 @@ const ok = (message: string, snapshot?: unknown) =>
 
 export const mockApi = {
   State: () => Promise.resolve(structuredClone(state)),
+  AssetsCatalog: () => Promise.resolve(structuredClone(assets)),
   Timeline: () => Promise.resolve(structuredClone(timeline)),
   Live: () => Promise.resolve(structuredClone(live)),
   Detail: (id: string) => Promise.resolve({ ...structuredClone(detail), id }),

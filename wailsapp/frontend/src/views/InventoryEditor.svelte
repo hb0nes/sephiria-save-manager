@@ -2,21 +2,16 @@
   // Experimental live inventory grid editor. Pure UI +
   // pending-state logic; the actual write goes through Editor.svelte's
   // existing EditorSave batch, same as every other field here.
-  import type { InventoryGridVM, InventoryCellVM } from '../lib/api';
-  import itemCatalog from '../lib/generated/items.json';
+  import type { InventoryGridVM, InventoryCellVM, CatalogEntryVM } from '../lib/api';
+  import { S, itemName as catalogItemName } from '../lib/stores.svelte';
   import Icon from '../lib/Icon.svelte';
 
-  interface CatalogEntry {
-    name: string;
-    symbol: string;
-    rarity: number;
-    categories: string[];
-    icon: boolean;
-  }
-  const catalog = itemCatalog as Record<string, CatalogEntry>;
-  const catalogEntries = Object.entries(catalog)
-    .map(([id, e]) => ({ id: Number(id), ...e }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  let catalog = $derived(S.assets?.items ?? ({} as Record<string, CatalogEntryVM>));
+  let catalogEntries = $derived(
+    Object.entries(catalog)
+      .map(([id, e]) => ({ id: Number(id), ...e }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  );
   // Tier names are a display-only guess, not sourced from the game,
   // purely cosmetic, so a wrong guess costs nothing.
   const rarityLabels = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
@@ -52,8 +47,7 @@
   }
 
   function itemName(entity: number): string {
-    if (entity === -1) return 'Empty';
-    return catalog[String(entity)]?.name ?? `Entity ${entity}`;
+    return catalogItemName(entity);
   }
 
   function effective(cell: InventoryCellVM): { entity: number; quantity: number } {
@@ -182,7 +176,7 @@
             {#if catalog[String(eff.entity)]?.icon && !failedIcons[eff.entity]}
               <img
                 class="slot-img"
-                src="/items/{eff.entity}.png"
+                src="/assets/items/{eff.entity}.png"
                 alt={itemName(eff.entity)}
                 onerror={() => (failedIcons[eff.entity] = true)}
               />
@@ -246,7 +240,7 @@
             {#if item.icon && !failedIcons[item.id]}
               <img
                 class="picker-icon"
-                src="/items/{item.id}.png"
+                src="/assets/items/{item.id}.png"
                 alt={item.name}
                 onerror={() => (failedIcons[item.id] = true)}
               />
@@ -261,8 +255,8 @@
         {/each}
         {#if catalogEntries.length === 0}
           <p class="t-meta no-match">
-            No item catalog. Run tools/itemextract against an installed copy of the game to
-            generate it, then rebuild. You can still clear slots and set quantities.
+            No items imported yet. Import them from Settings to search by name here. You can
+            still clear slots and set quantities.
           </p>
         {:else if matches.length === 0}
           <p class="t-meta no-match">No item matches "{search}".</p>

@@ -6,6 +6,3 @@ CLAUDE.md
 node_modules/
 frontend/dist/
 build/bin/
-
-# Extracted from an installed copy of the game, regenerate with tools/itemextract
-wailsapp/frontend/public/items/

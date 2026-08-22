@@ -1,20 +1,10 @@
 <script lang="ts">
   import type { ChangeVM, EditorVM, RawFieldVM } from '../lib/api';
   import { api } from '../lib/api';
-  import { S, toast, refreshData, refreshState } from '../lib/stores.svelte';
+  import { S, toast, refreshData, refreshState, itemName as catalogItemName } from '../lib/stores.svelte';
   import Icon from '../lib/Icon.svelte';
   import FieldControl from './FieldControl.svelte';
   import InventoryEditor, { type InvPending } from './InventoryEditor.svelte';
-  import itemCatalog from '../lib/generated/items.json';
-
-  interface CatalogEntry {
-    name: string;
-    symbol: string;
-    rarity: number;
-    categories: string[];
-    icon: boolean;
-  }
-  const catalog = itemCatalog as Record<string, CatalogEntry>;
 
   interface Pending {
     file: string;
@@ -46,8 +36,7 @@
   let totalPendingCount = $derived(pendingList.length + invPendingList.length);
 
   function inventoryLabel(entity: number): string {
-    if (entity === -1) return 'Empty';
-    return catalog[String(entity)]?.name ?? `Entity ${entity}`;
+    return catalogItemName(entity);
   }
 
   function invSlotChanges(p: InvPending): ChangeVM[] {

@@ -21,6 +21,8 @@ export type ChangeVM = main.ChangeVM;
 export type HotkeyVM = main.HotkeyVM;
 export type InventoryGridVM = main.InventoryGridVM;
 export type InventoryCellVM = main.InventoryCellVM;
+export type AssetsVM = main.AssetsVM;
+export type CatalogEntryVM = main.CatalogEntryVM;
 
 export const hasBackend = typeof (window as any).go !== 'undefined';
 

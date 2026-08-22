@@ -7,6 +7,7 @@ import {
   onEvent,
   type ActionResult,
   type AppState,
+  type AssetsVM,
   type LiveVM,
   type SnapshotVM,
   type TimelineVM,
@@ -36,6 +37,7 @@ export const S = $state({
   state: null as AppState | null,
   live: null as LiveVM | null,
   timeline: null as TimelineVM | null,
+  assets: null as AssetsVM | null,
   toasts: [] as Toast[],
   pendingRestore: null as PendingRestore | null,
   // Snapshot ids driving one-shot animations.
@@ -68,9 +70,35 @@ export async function refreshData() {
   S.live = live;
 }
 
+// refreshAssets reloads the imported item/weapon catalog, e.g. after a
+// wizard or Settings (re)import completes.
+export async function refreshAssets() {
+  S.assets = await api.AssetsCatalog();
+}
+
+// itemName resolves an inventory entity id to a display name, falling
+// back to the raw id when no catalog is imported or the id is unknown --
+// every view must degrade the same way here.
+export function itemName(entity: number): string {
+  if (entity === -1) return 'Empty';
+  return S.assets?.items[String(entity)]?.name ?? `Entity ${entity}`;
+}
+
+// itemHasIcon reports whether entity has an imported icon PNG to show.
+export function itemHasIcon(entity: number): boolean {
+  return S.assets?.items[String(entity)]?.icon ?? false;
+}
+
+// weaponName resolves a weapon id to its display name, falling back to a
+// bare id badge when no catalog is imported or the id is unknown.
+export function weaponName(weaponId: number): string | null {
+  return S.assets?.weapons[String(weaponId)] ?? null;
+}
+
 export async function boot() {
   await refreshState();
   await refreshData();
+  await refreshAssets();
   S.booted = true;
 
   onEvent('changed', () => {
