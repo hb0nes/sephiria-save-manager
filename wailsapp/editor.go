@@ -268,7 +268,11 @@ func hasTrueField(d *savefile.Document, key string) bool {
 // _Entity (every grid coordinate the editor can target already has one)
 // and everything the raw "All fields" editor exposes, so a typo there
 // still fails loudly instead of quietly minting a new field.
-var creatableFieldKeyRe = regexp.MustCompile(`^(Player0Inventory\d+,\d+_(InstanceID|Quantity)|IssuedItemInstanceID\d+)$`)
+var creatableFieldKeyRe = regexp.MustCompile(
+	`^(Player0Inventory\d+,\d+_(InstanceID|Quantity)` +
+		`|IssuedItemInstanceID\d+` +
+		`|Player0Inventory_FixedEngraving\d+_(Entity|Instance|EffectCount)` +
+		`|Player0Inventory_FixedEngraving\d+_Effect\d+_(Type|Param|X|Y))$`)
 
 // setField sets an existing field. For the narrow key set creatableFieldKeyRe
 // allows, and only when doc has no such field yet, it appends a new int field

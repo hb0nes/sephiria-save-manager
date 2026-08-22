@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -80,5 +81,74 @@ func TestPlanEngravingWritesClearsToNothing(t *testing.T) {
 	}
 	if n := len(slotLevels(run)); n != 0 {
 		t.Errorf("levels remain after clearing: %d", n)
+	}
+}
+
+// The fixture's engraving 0 carries 4 effects, so a plan needing more than
+// that must create Effect4 and beyond. The first version of this feature
+// failed in the app precisely here: Document.Set only updates existing
+// fields, and engraving keys were missing from the creatable allowlist.
+func TestPlanEngravingWritesGrowsBeyondExistingEffectCount(t *testing.T) {
+	run, err := savefile.Load(filepath.Join("testdata", "run_engraved.sav"), savefile.DefaultKey())
+	if err != nil {
+		t.Skipf("engraved fixture unavailable: %v", err)
+	}
+	before := intField(run, engravingEffectCountKey(0))
+	if before > 4 {
+		t.Fatalf("fixture already has %d effects, test assumes fewer", before)
+	}
+
+	desired := map[inventoryCoord]int{}
+	for i := 0; i < 9; i++ {
+		desired[inventoryCoord{i % 6, i / 6}] = i%maxSlotLevel + 1
+	}
+	for _, ch := range planEngravingWrites(desired) {
+		if err := setField(run, ch.Key, ch.Value); err != nil {
+			t.Fatalf("applying %s: %v", ch.Key, err)
+		}
+	}
+	// setField appends to Fields without refreshing the lookup index, so
+	// new fields are only visible after a render and reload. That is what
+	// EditorSave does before it verifies, so mirror it here.
+	raw, err := savefile.Encrypt(run.Render(), savefile.DefaultKey())
+	if err != nil {
+		t.Fatalf("encrypt: %v", err)
+	}
+	path := filepath.Join(t.TempDir(), "out.sav")
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	reloaded, err := savefile.Load(path, savefile.DefaultKey())
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if got := intField(reloaded, engravingEffectCountKey(0)); got != len(desired) {
+		t.Errorf("EffectCount = %d, want %d", got, len(desired))
+	}
+	levels := slotLevels(reloaded)
+	for c, w := range desired {
+		if levels[c] != w {
+			t.Errorf("level at (%d,%d) = %d, want %d", c.x, c.y, levels[c], w)
+		}
+	}
+}
+
+func TestCreatableKeysCoverEngravingFields(t *testing.T) {
+	for _, k := range []string{
+		"Player0Inventory_FixedEngraving0_Effect4_Type",
+		"Player0Inventory_FixedEngraving0_Effect12_Param",
+		"Player0Inventory_FixedEngraving3_EffectCount",
+		"Player0Inventory_FixedEngraving2_Entity",
+		"Player0Inventory_FixedEngraving2_Instance",
+	} {
+		if !creatableFieldKeyRe.MatchString(k) {
+			t.Errorf("%s must be creatable", k)
+		}
+	}
+	// The count itself always exists, and arbitrary keys must stay barred.
+	for _, k := range []string{"Player0Inventory_FixedEngraving0_Nonsense", "Player0Money"} {
+		if creatableFieldKeyRe.MatchString(k) {
+			t.Errorf("%s must not be creatable", k)
+		}
 	}
 }
