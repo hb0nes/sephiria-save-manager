@@ -84,6 +84,7 @@ type InventoryGridVM struct {
 	Height int               `json:"height"`
 	Cells  []InventoryCellVM `json:"cells"`
 	Items  int               `json:"items"`
+	Slots  int               `json:"slots"`
 }
 
 // buildInventoryGrid reads run's inventory grid. ok is false when the run
@@ -94,6 +95,7 @@ func buildInventoryGrid(run *savefile.Document) (grid InventoryGridVM, ok bool) 
 		return InventoryGridVM{}, false
 	}
 	grid.Width, grid.Height = width, height
+	grid.Slots = len(exists)
 	levels := slotLevels(run)
 	grid.Cells = make([]InventoryCellVM, 0, width*height)
 	for y := 0; y < height; y++ {
@@ -117,4 +119,50 @@ func buildInventoryGrid(run *savefile.Document) (grid InventoryGridVM, ok bool) 
 		}
 	}
 	return grid, true
+}
+
+// gridWidth is the fixed column count the game lays the bag out in. Rows
+// fill left to right and the last row may be partial, which is how the
+// game itself grows capacity.
+const gridWidth = 6
+
+// maxSlots caps what the editor will create. The real ceiling is unknown,
+// so this is a sanity bound rather than a game rule.
+const maxSlots = 60
+
+// planSlotCountWrites appends coordinates until the bag holds want slots,
+// in the same reading order the game uses. Only _Entity is written: a slot
+// that has never held an item carries no companions, which is exactly what
+// the fixtures show for untouched coordinates. Shrinking is not possible,
+// since removing a slot would mean deleting fields the format has no way
+// to express.
+func planSlotCountWrites(run *savefile.Document, want int) []ChangeVM {
+	_, _, exists := inventoryBounds(run)
+	have := len(exists)
+	if want > maxSlots {
+		want = maxSlots
+	}
+	out := []ChangeVM{}
+	for i := have; i < want; i++ {
+		x, y := i%gridWidth, i/gridWidth
+		if exists[inventoryCoord{x, y}] {
+			continue
+		}
+		out = append(out, ChangeVM{File: "run", Key: inventoryEntityKey(x, y), Value: "-1"})
+	}
+	return out
+}
+
+// PlanSlotCount returns the writes that grow the active slot's bag to want
+// slots, or nothing when it is already that big.
+func (a *App) PlanSlotCount(want int) []ChangeVM {
+	saveDir, slot := a.target()
+	if saveDir == "" || slot == "" {
+		return nil
+	}
+	_, runDoc, err := a.loadLivePair(saveDir, slot)
+	if err != nil {
+		return nil
+	}
+	return planSlotCountWrites(runDoc, want)
 }

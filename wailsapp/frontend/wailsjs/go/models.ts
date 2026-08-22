@@ -306,6 +306,7 @@ export namespace main {
 	    height: number;
 	    cells: InventoryCellVM[];
 	    items: number;
+	    slots: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new InventoryGridVM(source);
@@ -317,6 +318,7 @@ export namespace main {
 	        this.height = source["height"];
 	        this.cells = this.convertValues(source["cells"], InventoryCellVM);
 	        this.items = source["items"];
+	        this.slots = source["slots"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

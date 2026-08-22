@@ -97,7 +97,8 @@
   function openPicker(cell: InventoryCellVM) {
     if (!cell.exists) return;
     pickerCell = cell;
-    search = '';
+    // The search term deliberately survives, so filling nine slots with
+    // precision items means typing the query once, not nine times.
     visibleCount = pageSize;
     const eff = effective(cell);
     quantityDraft = eff.entity !== -1 ? eff.quantity : 1;
@@ -261,6 +262,7 @@
       <strong class="tnum">{selectedCells.length}</strong> selected
     </span>
     <div class="bulk-actions">
+      <button class="btn btn-ghost" onclick={selectAll}>Select all</button>
       <button class="btn btn-ghost" onclick={() => bulkNudge(-1)}>&minus;1</button>
       <button class="btn btn-ghost" onclick={() => bulkNudge(1)}>+1</button>
       <label class="bulk-set">

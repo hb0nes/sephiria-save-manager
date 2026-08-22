@@ -16,18 +16,57 @@
   let confirming = $state(false);
   let saving = $state(false);
 
+  // Run stats edited from this screen. Money is shown as Leaf, which is
+  // what the game calls it. Slots can only grow: removing one would mean
+  // deleting fields the save format cannot express.
+  let leafDraft = $state<number | null>(null);
+  let diceDraft = $state<number | null>(null);
+  let slotsDraft = $state<number | null>(null);
+
   let pendingList = $derived(Object.values(invPending));
   let levelChangedCount = $derived(Object.keys(levelPending).length);
+  let liveLeaf = $derived(fieldValue("Player0Money"));
+  let liveDice = $derived(fieldValue("Player0RerollDice"));
+  let liveSlots = $derived(vm?.inventory?.slots ?? 0);
+  let slotsGrowth = $derived(slotsDraft !== null && slotsDraft > liveSlots ? slotsDraft - liveSlots : 0);
+
+  let statChanges = $derived.by((): ChangeVM[] => {
+    const out: ChangeVM[] = [];
+    if (leafDraft !== null && leafDraft !== liveLeaf) {
+      out.push({ file: "run", key: "Player0Money", value: String(leafDraft) });
+    }
+    if (diceDraft !== null && diceDraft !== liveDice) {
+      out.push({ file: "run", key: "Player0RerollDice", value: String(diceDraft) });
+    }
+    return out;
+  });
+
   let changes = $derived<ChangeVM[]>([
     ...pendingList.flatMap(slotChanges),
     ...registryChanges(pendingList, registryToggle, vm?.issuedItemInstanceIdCount),
+    ...statChanges,
   ]);
+
+  // Curated groups carry the run fields; read the live value from there so
+  // the drafts start populated and a save only writes what actually moved.
+  function fieldValue(key: string): number {
+    for (const g of vm?.groups ?? []) {
+      for (const f of g.fields) {
+        if (f.key === key) return Number(f.value);
+      }
+    }
+    return 0;
+  }
 
   async function load() {
     loadError = '';
     try {
       vm = await api.EditorLoad();
       invPending = {};
+      levelPending = {};
+      leafDraft = null;
+      diceDraft = null;
+      slotsDraft = null;
     } catch (e) {
       loadError = String(e);
     }
@@ -40,6 +79,11 @@
   // Levels are produced by rewriting the whole engraving list, so the plan
   // must be given every slot that should end up levelled, not just the
   // edited ones. Planned in Go so there is one implementation of the rule.
+  async function slotCountChanges(): Promise<ChangeVM[]> {
+    if (slotsDraft === null || slotsDraft <= liveSlots) return [];
+    return api.PlanSlotCount(slotsDraft);
+  }
+
   async function levelChanges(): Promise<ChangeVM[]> {
     if (levelChangedCount === 0 || !vm) return [];
     const desired = vm.inventory.cells
@@ -52,7 +96,11 @@
   async function save() {
     saving = true;
     try {
-      const res = await api.EditorSave([...changes, ...(await levelChanges())]);
+      const res = await api.EditorSave([
+        ...changes,
+        ...(await levelChanges()),
+        ...(await slotCountChanges()),
+      ]);
       confirming = false;
       if (res.status === 'ok') {
         toast('success', res.message);
@@ -92,14 +140,57 @@
     </div>
   {:else}
     <div class="body">
+      <div class="stats card">
+        <label class="stat">
+          <span class="t-label">Leaf</span>
+          <input
+            class="field stat-input"
+            type="number"
+            min="0"
+            value={leafDraft ?? liveLeaf}
+            oninput={(e) => (leafDraft = Number(e.currentTarget.value))}
+          />
+        </label>
+        <label class="stat">
+          <span class="t-label">Reroll dice</span>
+          <input
+            class="field stat-input"
+            type="number"
+            min="0"
+            value={diceDraft ?? liveDice}
+            oninput={(e) => (diceDraft = Number(e.currentTarget.value))}
+          />
+        </label>
+        <label class="stat">
+          <span class="t-label">Inventory slots</span>
+          <input
+            class="field stat-input"
+            type="number"
+            min={liveSlots}
+            max="60"
+            value={slotsDraft ?? liveSlots}
+            oninput={(e) => (slotsDraft = Number(e.currentTarget.value))}
+          />
+        </label>
+        <p class="t-meta stat-note">
+          Slots only grow: the save has no way to express removing one. New slots are appended
+          six to a row, the same order the game fills them.
+        </p>
+      </div>
       <InventoryEditor grid={vm.inventory} bind:invPending bind:levelPending bind:registryToggle />
     </div>
 
-    {#if pendingList.length > 0 || levelChangedCount > 0}
+    {#if pendingList.length > 0 || levelChangedCount > 0 || statChanges.length > 0 || slotsGrowth > 0}
       <div class="tray card">
         <span class="t-body tray-count">
           <strong class="tnum">{pendingList.length}</strong>
           {pendingList.length === 1 ? "slot" : "slots"} changed
+          {#if slotsGrowth > 0}
+            <span class="chip chip-accent">+{slotsGrowth} slots</span>
+          {/if}
+          {#if statChanges.length > 0}
+            <span class="chip chip-neutral">{statChanges.length} stat{statChanges.length === 1 ? "" : "s"}</span>
+          {/if}
           {#if levelChangedCount > 0}
             <span class="chip chip-good">{levelChangedCount} levelled</span>
           {/if}
@@ -182,6 +273,30 @@
 
   .loading {
     height: 100%;
+  }
+
+  .stats {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 12px 16px;
+    margin-bottom: 12px;
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .stat-input {
+    width: 110px;
+  }
+
+  .stat-note {
+    flex: 1 1 240px;
+    margin: 0;
   }
 
   .tray {

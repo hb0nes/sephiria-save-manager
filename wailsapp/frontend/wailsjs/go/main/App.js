@@ -66,6 +66,10 @@ export function OpenSnapshotsFolder() {
   return window['go']['main']['App']['OpenSnapshotsFolder']();
 }
 
+export function PlanSlotCount(arg1) {
+  return window['go']['main']['App']['PlanSlotCount'](arg1);
+}
+
 export function PlanSlotLevels(arg1) {
   return window['go']['main']['App']['PlanSlotLevels'](arg1);
 }

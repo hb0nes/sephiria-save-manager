@@ -152,3 +152,72 @@ func TestCreatableKeysCoverEngravingFields(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanSlotCountAppendsInReadingOrder(t *testing.T) {
+	run, err := savefile.Load(filepath.Join("testdata", "run_engraved.sav"), savefile.DefaultKey())
+	if err != nil {
+		t.Skipf("engraved fixture unavailable: %v", err)
+	}
+	_, _, exists := inventoryBounds(run)
+	have := len(exists)
+
+	writes := planSlotCountWrites(run, have+4)
+	if len(writes) != 4 {
+		t.Fatalf("got %d writes, want 4", len(writes))
+	}
+	for i, w := range writes {
+		idx := have + i
+		wantKey := inventoryEntityKey(idx%gridWidth, idx/gridWidth)
+		if w.Key != wantKey {
+			t.Errorf("write %d key = %s, want %s", i, w.Key, wantKey)
+		}
+		if w.Value != "-1" {
+			t.Errorf("write %d value = %s, want -1 (empty)", i, w.Value)
+		}
+		if !creatableFieldKeyRe.MatchString(w.Key) {
+			t.Errorf("%s must be creatable or the save will be rejected", w.Key)
+		}
+	}
+
+	// Applying them must actually widen the grid the reader reports.
+	for _, w := range writes {
+		if err := setField(run, w.Key, w.Value); err != nil {
+			t.Fatalf("applying %s: %v", w.Key, err)
+		}
+	}
+	raw, err := savefile.Encrypt(run.Render(), savefile.DefaultKey())
+	if err != nil {
+		t.Fatalf("encrypt: %v", err)
+	}
+	path := filepath.Join(t.TempDir(), "grown.sav")
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	reloaded, err := savefile.Load(path, savefile.DefaultKey())
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	grid, ok := buildInventoryGrid(reloaded)
+	if !ok {
+		t.Fatal("grid did not build after growing")
+	}
+	if grid.Slots != have+4 {
+		t.Errorf("slots = %d, want %d", grid.Slots, have+4)
+	}
+}
+
+func TestPlanSlotCountNeverShrinksOrExceedsMax(t *testing.T) {
+	run, err := savefile.Load(filepath.Join("testdata", "run_engraved.sav"), savefile.DefaultKey())
+	if err != nil {
+		t.Skipf("engraved fixture unavailable: %v", err)
+	}
+	_, _, exists := inventoryBounds(run)
+	have := len(exists)
+
+	if got := planSlotCountWrites(run, have-5); len(got) != 0 {
+		t.Errorf("shrinking produced %d writes, want none", len(got))
+	}
+	if got := planSlotCountWrites(run, 10_000); len(got) != maxSlots-have {
+		t.Errorf("growing past the cap produced %d writes, want %d", len(got), maxSlots-have)
+	}
+}

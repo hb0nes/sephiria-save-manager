@@ -269,7 +269,7 @@ func hasTrueField(d *savefile.Document, key string) bool {
 // and everything the raw "All fields" editor exposes, so a typo there
 // still fails loudly instead of quietly minting a new field.
 var creatableFieldKeyRe = regexp.MustCompile(
-	`^(Player0Inventory\d+,\d+_(InstanceID|Quantity)` +
+	`^(Player0Inventory\d+,\d+_(Entity|InstanceID|Quantity)` +
 		`|IssuedItemInstanceID\d+` +
 		`|Player0Inventory_FixedEngraving\d+_(Entity|Instance|EffectCount)` +
 		`|Player0Inventory_FixedEngraving\d+_Effect\d+_(Type|Param|X|Y))$`)
