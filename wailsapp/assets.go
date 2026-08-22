@@ -45,6 +45,7 @@ type CatalogEntryVM struct {
 	Symbol     string   `json:"symbol"`
 	Rarity     int      `json:"rarity"`
 	Categories []string `json:"categories"`
+	Flavor     string   `json:"flavor,omitempty"`
 	Icon       bool     `json:"icon"`
 }
 

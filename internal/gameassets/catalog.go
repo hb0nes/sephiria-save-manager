@@ -23,6 +23,7 @@ type CatalogEntry struct {
 	Symbol     string   `json:"symbol"`
 	Rarity     int      `json:"rarity"`
 	Categories []string `json:"categories"`
+	Flavor     string   `json:"flavor,omitempty"`
 	Icon       bool     `json:"icon"`
 }
 
@@ -115,6 +116,7 @@ func BuildCatalog(gameDataDir string) (*Catalog, error) {
 			Symbol:     si.def.Symbol,
 			Rarity:     int(si.def.Rarity),
 			Categories: si.def.Categories,
+			Flavor:     loc[si.def.FlavorKey],
 		}
 	}
 
@@ -181,6 +183,7 @@ func BuildCatalogAndIcons(gameDataDir, iconsOutDir string, onProgress func(Impor
 			Symbol:     si.def.Symbol,
 			Rarity:     int(si.def.Rarity),
 			Categories: si.def.Categories,
+			Flavor:     loc[si.def.FlavorKey],
 		}
 
 		img, why := resolveIcon(files, gameDataDir, si.fileName, si.def.IconFile, si.def.IconPath)

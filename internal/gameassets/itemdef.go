@@ -24,6 +24,7 @@ type itemDef struct {
 	ID         int32
 	Symbol     string
 	NameKey    string
+	FlavorKey  string
 	Categories []string
 	Rarity     int32
 	IconFile   int32
@@ -66,7 +67,8 @@ func parseItemDef(data []byte, endian binary.ByteOrder) (itemDef, bool) {
 	if !nameKeyRe.MatchString(nameKey) {
 		return itemDef{}, false
 	}
-	if _, err := r.alignedString(10_000); err != nil { // flavor text key
+	flavorKey, err := r.alignedString(10_000)
+	if err != nil {
 		return itemDef{}, false
 	}
 	ncat, err := r.i32()
@@ -101,6 +103,7 @@ func parseItemDef(data []byte, endian binary.ByteOrder) (itemDef, bool) {
 		ID:         id,
 		Symbol:     m[2],
 		NameKey:    nameKey,
+		FlavorKey:  flavorKey,
 		Categories: cats,
 		Rarity:     rarity,
 		IconFile:   iconFile,

@@ -205,6 +205,7 @@ export namespace main {
 	    symbol: string;
 	    rarity: number;
 	    categories: string[];
+	    flavor?: string;
 	    icon: boolean;
 	
 	    static createFrom(source: any = {}) {
@@ -217,6 +218,7 @@ export namespace main {
 	        this.symbol = source["symbol"];
 	        this.rarity = source["rarity"];
 	        this.categories = source["categories"];
+	        this.flavor = source["flavor"];
 	        this.icon = source["icon"];
 	    }
 	}

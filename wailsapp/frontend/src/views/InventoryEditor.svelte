@@ -7,9 +7,18 @@
   import Icon from '../lib/Icon.svelte';
 
   let catalog = $derived(S.assets?.items ?? ({} as Record<string, CatalogEntryVM>));
+  // haystack is what the search box matches against: the name, the internal
+  // symbol, the combo categories (so "precision" finds that whole set), and
+  // the flavour text where the game has one.
   let catalogEntries = $derived(
     Object.entries(catalog)
-      .map(([id, e]) => ({ id: Number(id), ...e }))
+      .map(([id, e]) => ({
+        id: Number(id),
+        ...e,
+        haystack: [e.name, e.symbol, e.flavor ?? '', ...(e.categories ?? [])]
+          .join(' ')
+          .toLowerCase(),
+      }))
       .sort((a, b) => a.name.localeCompare(b.name)),
   );
   // Tier names are a display-only guess, not sourced from the game,
@@ -72,7 +81,7 @@
 
   let filtered = $derived.by(() => {
     const q = search.trim().toLowerCase();
-    return q ? catalogEntries.filter((e) => e.name.toLowerCase().includes(q)) : catalogEntries;
+    return q ? catalogEntries.filter((e) => e.haystack.includes(q)) : catalogEntries;
   });
   let matches = $derived(filtered.slice(0, visibleCount));
 
@@ -244,7 +253,7 @@
       <div class="search-row">
         <Icon name="search" size={14} />
         <!-- svelte-ignore a11y_autofocus -->
-        <input class="field" placeholder="Search {filtered.length} items by name..." bind:value={search} oninput={() => (visibleCount = pageSize)} autofocus />
+        <input class="field" placeholder="Search {filtered.length} items by name, category or flavour..." bind:value={search} oninput={() => (visibleCount = pageSize)} autofocus />
       </div>
 
       <div class="picker-list" onscroll={onListScroll}>
@@ -260,7 +269,12 @@
             {:else}
               <span class="picker-icon placeholder"><Icon name="grid" size={14} /></span>
             {/if}
-            <span class="picker-name">{item.name}</span>
+            <span class="picker-name">
+              {item.name}
+              {#if item.categories?.length}
+                <span class="picker-cats t-meta">{item.categories.join(' / ').toLowerCase()}</span>
+              {/if}
+            </span>
             <span class="chip {rarityChipClass[item.rarity] ?? 'chip-neutral'}">
               {rarityLabels[item.rarity] ?? `R${item.rarity}`}
             </span>
@@ -567,8 +581,10 @@
     flex: 1;
     min-width: 0;
     font-size: 13px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
     overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
