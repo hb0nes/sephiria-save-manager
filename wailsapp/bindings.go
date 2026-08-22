@@ -40,6 +40,8 @@ func (a *App) State() AppState {
 		ConfirmOnRestore:             a.cfg.ConfirmOnRestore,
 		AllowRestoreWhileGameRunning: a.cfg.AllowRestoreWhileGameRunning,
 		SoundEnabled:                 a.cfg.SoundEnabled,
+
+		WizardSkipped: a.ui.WizardSkipped,
 	}
 	for _, s := range a.slots {
 		st.Slots = append(st.Slots, SlotVM{Name: s.Name, ProfileExists: s.ProfileExists, RunExists: s.RunExists})

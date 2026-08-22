@@ -57,6 +57,7 @@ const state = {
   soundEnabled: true,
   undoAvailable: true,
   incompleteRestore: '',
+  wizardSkipped: false,
 };
 
 const timeline = {
@@ -253,10 +254,16 @@ const assets = {
 const listeners = new Map<string, Array<(...data: any[]) => void>>();
 
 export const mockEvents = {
-  on(name: string, cb: (...data: any[]) => void) {
+  on(name: string, cb: (...data: any[]) => void): () => void {
     const arr = listeners.get(name) ?? [];
     arr.push(cb);
     listeners.set(name, arr);
+    return () => {
+      const cur = listeners.get(name);
+      if (!cur) return;
+      const i = cur.indexOf(cb);
+      if (i >= 0) cur.splice(i, 1);
+    };
   },
   emit(name: string, ...data: any[]) {
     for (const cb of listeners.get(name) ?? []) cb(...data);
@@ -292,6 +299,11 @@ export const mockApi = {
     }
     assets.imported = true;
     assets.meta = { gamePath: path, gameVersion: '6000.3.21f1', importedAt: new Date().toISOString(), itemCount: 477 };
+    return Promise.resolve();
+  },
+  BrowseGameFolder: () => Promise.resolve(mockGamePath),
+  SkipAssetsWizard: () => {
+    state.wizardSkipped = true;
     return Promise.resolve();
   },
   Timeline: () => Promise.resolve(structuredClone(timeline)),

@@ -38,6 +38,11 @@ export const S = $state({
   live: null as LiveVM | null,
   timeline: null as TimelineVM | null,
   assets: null as AssetsVM | null,
+  // Decided once at boot (see boot()) and only ever cleared by the user
+  // finishing or skipping the wizard -- not re-derived from S.assets on
+  // every render, so a completed import does not yank the wizard's own
+  // "done" screen out from under the user mid-flow.
+  showWizard: false,
   toasts: [] as Toast[],
   pendingRestore: null as PendingRestore | null,
   // Snapshot ids driving one-shot animations.
@@ -95,10 +100,17 @@ export function weaponName(weaponId: number): string | null {
   return S.assets?.weapons[String(weaponId)] ?? null;
 }
 
+// dismissWizard hides the first-run wizard for the rest of this
+// session, whether it finished or was skipped.
+export function dismissWizard() {
+  S.showWizard = false;
+}
+
 export async function boot() {
   await refreshState();
   await refreshData();
   await refreshAssets();
+  S.showWizard = !S.assets?.imported && !S.state?.wizardSkipped;
   S.booted = true;
 
   onEvent('changed', () => {

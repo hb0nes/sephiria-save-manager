@@ -8,6 +8,7 @@
   import Editor from './views/Editor.svelte';
   import Settings from './views/Settings.svelte';
   import Setup from './views/Setup.svelte';
+  import AssetWizard from './views/AssetWizard.svelte';
   import Toasts from './views/Toasts.svelte';
   import RestoreModal from './views/RestoreModal.svelte';
 
@@ -43,6 +44,8 @@
   <div class="boot"></div>
 {:else if !S.state?.saveDirValid}
   <Setup />
+{:else if S.showWizard}
+  <AssetWizard />
 {:else}
   <Topbar />
   <main>

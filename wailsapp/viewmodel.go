@@ -114,6 +114,11 @@ type AppState struct {
 
 	UndoAvailable     bool   `json:"undoAvailable"`
 	IncompleteRestore string `json:"incompleteRestore"` // snapshot ID, "" when none
+
+	// WizardSkipped is whether the user already dismissed the first-run
+	// asset import wizard; the frontend uses this (together with
+	// AssetsCatalog's Imported flag) to decide whether to show it again.
+	WizardSkipped bool `json:"wizardSkipped"`
 }
 
 // ActionResult is the outcome of a snapshot, restore or undo triggered

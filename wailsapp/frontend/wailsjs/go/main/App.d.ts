@@ -4,6 +4,8 @@ import {main} from '../models';
 
 export function AssetsCatalog():Promise<main.AssetsVM>;
 
+export function BrowseGameFolder(arg1:string):Promise<string>;
+
 export function ChooseSaveDir():Promise<main.AppState>;
 
 export function DeleteSnapshot(arg1:string):Promise<void>;
@@ -59,6 +61,8 @@ export function SetPinned(arg1:string,arg2:boolean):Promise<void>;
 export function SetSound(arg1:boolean):Promise<void>;
 
 export function SetTheme(arg1:string):Promise<void>;
+
+export function SkipAssetsWizard():Promise<void>;
 
 export function SnapshotUsage():Promise<Record<string, any>>;
 

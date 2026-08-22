@@ -42,10 +42,13 @@ type Api = typeof bound;
 
 export const api: Api = hasBackend ? bound : (mockApi as unknown as Api);
 
-export function onEvent(name: string, cb: (...data: any[]) => void): void {
+// Returns an unsubscribe function. Most listeners live for the app's
+// whole session and never call it (see stores.svelte.ts's boot()); a
+// component that can mount and unmount repeatedly (e.g. AssetImportFlow)
+// should call it on teardown so listeners do not accumulate.
+export function onEvent(name: string, cb: (...data: any[]) => void): () => void {
   if (hasBackend) {
-    EventsOn(name, cb);
-  } else {
-    mockEvents.on(name, cb);
+    return EventsOn(name, cb);
   }
+  return mockEvents.on(name, cb);
 }

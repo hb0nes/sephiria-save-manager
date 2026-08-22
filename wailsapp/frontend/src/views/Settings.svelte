@@ -3,6 +3,20 @@
   import { api } from '../lib/api';
   import { bindingFromEvent, formatBytes } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
+  import AssetImportFlow from './AssetImportFlow.svelte';
+
+  let showImportFlow = $state(false);
+
+  function importDate(iso: string): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString();
+  }
+
+  function onAssetsImported() {
+    showImportFlow = false;
+    toast('success', 'Item names and icons imported.');
+  }
 
   const themes: Array<{ id: string; blurb: string }> = [
     { id: 'forest', blurb: 'Deep greens and filtered light' },
@@ -236,6 +250,37 @@
     </section>
 
     <section>
+      <h2 class="t-headline">Assets</h2>
+      <p class="t-meta sect-sub">Item names and icons, imported from your own copy of the game.</p>
+      <div class="card rows">
+        <div class="row">
+          <div class="row-text">
+            <span class="row-label">Imported</span>
+            {#if S.assets?.imported}
+              <span class="t-meta tnum">
+                {Object.keys(S.assets.items).length} items
+                {#if S.assets.meta.gameVersion}· game {S.assets.meta.gameVersion}{/if}
+                {#if S.assets.meta.importedAt}· imported {importDate(S.assets.meta.importedAt)}{/if}
+              </span>
+            {:else}
+              <span class="t-meta">Nothing imported yet. Names show as entity ids, icons as a placeholder.</span>
+            {/if}
+          </div>
+          <span class="spacer"></span>
+          <button class="btn btn-secondary" onclick={() => (showImportFlow = !showImportFlow)}>
+            <Icon name="folder" size={14} />
+            {S.assets?.imported ? 'Re-import' : 'Import'}
+          </button>
+        </div>
+        {#if showImportFlow}
+          <div class="row import-row">
+            <AssetImportFlow onImported={onAssetsImported} />
+          </div>
+        {/if}
+      </div>
+    </section>
+
+    <section>
       <h2 class="t-headline">Theme</h2>
       <div class="themes">
         {#each themes as t (t.id)}
@@ -432,6 +477,12 @@
 
   .switch.on .knob {
     transform: translateX(18px);
+  }
+
+  .import-row {
+    align-items: stretch;
+    display: block;
+    padding-top: 4px;
   }
 
   .dir {

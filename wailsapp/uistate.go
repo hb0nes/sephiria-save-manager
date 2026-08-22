@@ -22,6 +22,10 @@ const defaultTheme = "forest"
 type uiState struct {
 	Theme      string `json:"theme"`
 	ActiveSlot string `json:"activeSlot"`
+	// WizardSkipped records that the user dismissed the first-run asset
+	// import wizard without importing. The wizard is offered again only
+	// from Settings after that, never automatically on a later launch.
+	WizardSkipped bool `json:"wizardSkipped"`
 }
 
 func loadUIState(dir string) uiState {

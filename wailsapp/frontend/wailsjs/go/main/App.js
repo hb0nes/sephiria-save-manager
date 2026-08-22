@@ -6,6 +6,10 @@ export function AssetsCatalog() {
   return window['go']['main']['App']['AssetsCatalog']();
 }
 
+export function BrowseGameFolder(arg1) {
+  return window['go']['main']['App']['BrowseGameFolder'](arg1);
+}
+
 export function ChooseSaveDir() {
   return window['go']['main']['App']['ChooseSaveDir']();
 }
@@ -116,6 +120,10 @@ export function SetSound(arg1) {
 
 export function SetTheme(arg1) {
   return window['go']['main']['App']['SetTheme'](arg1);
+}
+
+export function SkipAssetsWizard() {
+  return window['go']['main']['App']['SkipAssetsWizard']();
 }
 
 export function SnapshotUsage() {

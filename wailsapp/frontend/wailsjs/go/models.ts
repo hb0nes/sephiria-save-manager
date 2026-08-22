@@ -138,6 +138,7 @@ export namespace main {
 	    soundEnabled: boolean;
 	    undoAvailable: boolean;
 	    incompleteRestore: string;
+	    wizardSkipped: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new AppState(source);
@@ -160,6 +161,7 @@ export namespace main {
 	        this.soundEnabled = source["soundEnabled"];
 	        this.undoAvailable = source["undoAvailable"];
 	        this.incompleteRestore = source["incompleteRestore"];
+	        this.wizardSkipped = source["wizardSkipped"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
