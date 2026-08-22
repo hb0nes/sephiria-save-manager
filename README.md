@@ -36,16 +36,5 @@ The binary lands in `wailsapp/build/bin/`.
 ## Item names and icons
 
 No game assets are shipped here, so the inventory editor shows raw entity ids until you
-generate them from your own installation. Both extractors read the game read only and
-take the game folder as an optional argument, defaulting to the usual Steam path.
-
-```
-cd tools/itemextract
-uv run extract.py
-
-cd wailsapp/frontend
-npm run extract:weapons
-```
-
-The first writes `public/items/*.png` and `generated/items.json`, the second writes
-`generated/weapons.json`. Rebuild afterwards, and rerun both after a game update.
+import them from your own installation, read only. First run walks you through it; Settings
+has an Import/Re-import button for later, including after a game update.

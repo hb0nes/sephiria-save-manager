@@ -30,8 +30,8 @@ type itemDef struct {
 	IconPath   int64
 }
 
-// parseItemDef ports tools/itemextract/extract.py's parse_item_def
-// verbatim in behaviour. Layout (verified against the installed game):
+// parseItemDef reads one item definition MonoBehaviour. Layout
+// (verified against the installed game):
 // GameObject PPtr (12), m_Enabled (4), m_Script PPtr (12), m_Name,
 // activeType (4), id (4), aName key, aFlavorText key, categories (count
 // + strings), cost (4), customCost (4), rarity (4), icon PPtr (4 + 8).
@@ -128,7 +128,7 @@ func loadLocalization(gameDataDir string) (map[string]string, error) {
 var weaponNameRe = regexp.MustCompile(`^Weapon_(\d+)_Name$`)
 
 // loadWeaponNames extracts weapon id -> display name from the same
-// localization file, replacing extract-weapons.mjs.
+// localization file.
 func loadWeaponNames(loc map[string]string) map[string]string {
 	out := make(map[string]string)
 	for k, v := range loc {

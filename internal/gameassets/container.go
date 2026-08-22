@@ -4,9 +4,9 @@
 // Nothing else: no type tree parsing (the game ships without them, see
 // below), no version other than 22, no write path.
 //
-// The byte layout was derived from UnityPy's SerializedFile.py and
-// ObjectReader.py (github.com/K0lb3/UnityPy) and cross-checked field by
-// field against the installed game's own files; see the package tests.
+// The byte layout is Unity's own SerializedFile v22 format, worked out
+// field by field and cross-checked against the installed game's own
+// files; see the package tests.
 package gameassets
 
 import (

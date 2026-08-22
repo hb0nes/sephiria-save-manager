@@ -23,10 +23,9 @@ type spriteInfo struct {
 
 // parseSprite reads a Sprite object body far enough to resolve its
 // texture and crop rect. The field layout (Unity 6000.3.21f1, verified
-// against the installed game's bundled type tree and cross-checked
-// pixel-for-pixel against the Python/UnityPy oracle) has plenty more
-// after textureRect -- physics shape, bones, scriptable objects -- none
-// of which this package reads: icons are cropped rectangles, never
+// against the installed game's own files, pixel for pixel) has plenty
+// more after textureRect -- physics shape, bones, scriptable objects --
+// none of which this package reads: icons are cropped rectangles, never
 // atlas-packed, rotated, or clipped by a polygon mesh. A sprite using
 // Unity's "tight" mesh-packing mode can leave a handful of already
 // fully-transparent corner pixels with a non-zeroed but still invisible

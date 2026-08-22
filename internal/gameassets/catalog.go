@@ -10,8 +10,7 @@ import (
 )
 
 // gameFiles are the eight serialized files item definitions and icon
-// sprites live in, scanned in this fixed order (mirrors
-// tools/itemextract/extract.py).
+// sprites live in, scanned in this fixed order.
 var gameFiles = []string{
 	"globalgamemanagers.assets", "sharedassets0.assets", "sharedassets1.assets",
 	"sharedassets2.assets", "resources.assets", "level0", "level1", "level2",

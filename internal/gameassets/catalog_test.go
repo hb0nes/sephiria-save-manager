@@ -6,11 +6,11 @@ import (
 	"testing"
 )
 
-// defaultGameDataDir is the usual Steam install location, the same
-// default tools/itemextract/extract.py used. Tests that need a real,
-// installed copy of the game skip themselves when it is not there --
-// this package's fixtures never depend on it, this is a bonus check for
-// a dev machine that happens to have the game installed.
+// defaultGameDataDir is the usual Steam install location. Tests that
+// need a real, installed copy of the game skip themselves when it is
+// not there -- this package's fixtures never depend on it, this is a
+// bonus check for a dev machine that happens to have the game
+// installed.
 const defaultGameDataDir = `C:\Program Files (x86)\Steam\steamapps\common\Sephiria\Sephiria_Data`
 
 func requireRealGame(t *testing.T) string {
@@ -22,9 +22,9 @@ func requireRealGame(t *testing.T) string {
 }
 
 // TestBuildCatalogAgainstRealGame is the phase 1 gate: the catalog scan
-// must reproduce the Python oracle's item count and get known entries
-// right. The exact count drifts with game content patches -- rerun
-// tools/itemextract and update this alongside it if the game updates.
+// must reproduce the reference item count and get known entries right.
+// The exact count drifts with game content patches -- update it
+// alongside a game update, from the app's own import counts.
 func TestBuildCatalogAgainstRealGame(t *testing.T) {
 	dir := requireRealGame(t)
 
@@ -35,7 +35,7 @@ func TestBuildCatalogAgainstRealGame(t *testing.T) {
 
 	const wantItems = 477
 	if len(cat.Items) != wantItems {
-		t.Errorf("len(Items) = %d, want %d (rerun tools/itemextract if the game updated)", len(cat.Items), wantItems)
+		t.Errorf("len(Items) = %d, want %d (update this constant if the game updated)", len(cat.Items), wantItems)
 	}
 
 	entry, ok := cat.Items["1112"]
@@ -67,9 +67,9 @@ func TestBuildCatalogAgainstRealGame(t *testing.T) {
 }
 
 // TestBuildCatalogAndIconsAgainstRealGame is the phase 2 gate: icon
-// resolution and decoding must reproduce the Python/UnityPy oracle's
-// icon count. The full 475-icon pixel-for-pixel comparison against that
-// oracle was run separately (see the phase 2 report) since the oracle
+// resolution and decoding must reproduce the reference icon count. The
+// full 475-icon pixel-for-pixel comparison against a reference decoder
+// was run separately (see the phase 2 report) since that reference
 // snapshot itself is not something this repo commits; this test is the
 // lightweight, CI-safe half of that verification.
 func TestBuildCatalogAndIconsAgainstRealGame(t *testing.T) {
@@ -94,7 +94,7 @@ func TestBuildCatalogAndIconsAgainstRealGame(t *testing.T) {
 		}
 	}
 	if withIcon != wantWithIcon {
-		t.Errorf("items with icon = %d, want %d (rerun tools/itemextract if the game updated)", withIcon, wantWithIcon)
+		t.Errorf("items with icon = %d, want %d (update this constant if the game updated)", withIcon, wantWithIcon)
 	}
 	if len(issues) != len(cat.Items)-withIcon {
 		t.Errorf("len(issues) = %d, want %d (one per item without an icon)", len(issues), len(cat.Items)-withIcon)
