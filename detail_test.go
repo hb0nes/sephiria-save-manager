@@ -9,7 +9,7 @@ import (
 	"github.com/b0nes/sephiria-save-manager/internal/savefile"
 )
 
-const fixtureDir = "../internal/savefile/testdata"
+const fixtureDir = "internal/savefile/testdata"
 
 func loadFixture(t *testing.T, name string) *savefile.Document {
 	t.Helper()

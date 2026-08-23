@@ -6,7 +6,7 @@ affiliated with the developers.
 
 ## Run
 
-Start `SephiriaSaveManager-wails.exe`. It sits in the tray and needs the WebView2
+Start `SephiriaSaveManager.exe`. It sits in the tray and needs the WebView2
 runtime, which ships with Windows 11.
 
 | Hotkey | Action |
@@ -27,11 +27,10 @@ Needs Go, Node, [Wails](https://wails.io) v2 and a C toolchain.
 ```
 set PATH=C:\msys64\ucrt64\bin;%PATH%
 set CGO_ENABLED=1
-cd wailsapp
 wails build
 ```
 
-The binary lands in `wailsapp/build/bin/`.
+The binary lands in `build/bin/`.
 
 ## Item names and icons
 

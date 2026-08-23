@@ -2,7 +2,7 @@
 // description of a subset of Sephiria's save fields, layered on top of
 // internal/savefile. It knows nothing about disk I/O or the live save
 // directory -- it is a pure, static description of "what a field means to a
-// player" (Label, Group, Help, bounds, danger) that ui/screens' editor
+// player" (Label, Group, Help, bounds, danger) that the editor
 // consumes to build the curated tab and to validate an edit before it is
 // applied to a *savefile.Document.
 //
@@ -108,7 +108,7 @@ func Lookup(key string) (FieldSpec, bool) {
 // Control kind and Min/Max bounds. It does NOT know a live document's
 // declared xsi:type for Key -- that is savefile.Document.Set's job, and is
 // the authoritative check applied when a value is actually committed (see
-// ui/screens/editor.go's save flow). Validate is the friendlier,
+// editor.go's save flow). Validate is the friendlier,
 // schema-level pre-check the curated and raw tabs use so a bad edit is
 // caught (and its field focused) before the save flow ever touches the
 // document.

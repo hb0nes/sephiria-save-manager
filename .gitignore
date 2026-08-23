@@ -4,5 +4,6 @@ CLAUDE.md
 *.exe
 /dist/
 node_modules/
-frontend/dist/
 build/bin/
+frontend/dist/*
+!frontend/dist/gitkeep

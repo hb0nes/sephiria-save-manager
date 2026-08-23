@@ -1,5 +1,6 @@
 // Package tray is a hand rolled Windows shell notification area (system
-// tray) icon backend for Gio, which has no tray support of its own.
+// tray) icon backend. Wails has no tray support of its own, so the icon,
+// its menu and its balloons are built directly on Shell_NotifyIconW.
 //
 // golang.org/x/sys/windows does not wrap Shell_NotifyIconW, so this package
 // loads it, along with every other Win32 entry point it needs, via

@@ -6,7 +6,7 @@ import "errors"
 
 // errUnsupported is returned by every Icon method on a platform this
 // package has no real backend for. SephiriaSaveManager only ships for
-// Windows (see CLAUDE.md), so this file exists purely so ui/tray, and
+// Windows (see CLAUDE.md), so this file exists purely so internal/tray, and
 // anything that imports it, still builds and vets cleanly under
 // go vet ./... run from a non Windows GOOS.
 var errUnsupported = errors.New("tray: not supported on this platform")

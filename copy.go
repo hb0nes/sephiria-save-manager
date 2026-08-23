@@ -1,6 +1,6 @@
-// Copy strings shared with the Gio build. Wording mirrors
-// ui/screens/format.go, which is tested there; duplicated here because
-// importing ui/screens would pull Gio into this binary.
+// User-facing copy shared by the hotkey handlers and the frontend
+// bindings, kept in one place so the same action worded the same way
+// wherever it is reported.
 package main
 
 import (

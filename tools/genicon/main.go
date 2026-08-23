@@ -5,7 +5,7 @@
 //
 // Usage:
 //
-//	go run ./tools/genicon -ico SephiriaSaveManager.ico -png appicon.png
+//	go run ./tools/genicon -ico build/windows/icon.ico -png build/appicon.png
 //
 // Run when the glyph changes; the output is committed.
 package main
@@ -75,7 +75,7 @@ const (
 var sizes = []int{16, 20, 24, 32, 40, 48, 64, 128, 256}
 
 func main() {
-	icoPath := flag.String("ico", "SephiriaSaveManager.ico", "output .ico path")
+	icoPath := flag.String("ico", "build/windows/icon.ico", "output .ico path")
 	pngPath := flag.String("png", "", "optional large .png output path")
 	pngSize := flag.Int("pngsize", 1024, "size of the .png output")
 	flag.Parse()

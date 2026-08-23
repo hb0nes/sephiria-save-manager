@@ -27,8 +27,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$exeName = 'SephiriaSaveManager-wails.exe'
-$exePath = Join-Path $repoRoot "wailsapp\build\bin\$exeName"
+$exeName = 'SephiriaSaveManager.exe'
+$exePath = Join-Path $repoRoot "build\bin\$exeName"
 
 function Find-Gh {
     $c = Get-Command gh -ErrorAction SilentlyContinue
@@ -84,11 +84,8 @@ try {
     $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
     $env:CGO_ENABLED = '1'
 
-    Push-Location (Join-Path $repoRoot 'wailsapp')
-    try {
-        wails build
-        if ($LASTEXITCODE -ne 0) { throw "wails build failed" }
-    } finally { Pop-Location }
+    wails build
+    if ($LASTEXITCODE -ne 0) { throw "wails build failed" }
 
     if (-not (Test-Path $exePath)) { throw "Build produced no exe at $exePath" }
     $size = [math]::Round((Get-Item $exePath).Length / 1MB, 1)

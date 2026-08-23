@@ -21,7 +21,7 @@ import (
 	"github.com/b0nes/sephiria-save-manager/internal/profile"
 	"github.com/b0nes/sephiria-save-manager/internal/snapshot"
 	"github.com/b0nes/sephiria-save-manager/internal/winproc"
-	"github.com/b0nes/sephiria-save-manager/ui/tray"
+	"github.com/b0nes/sephiria-save-manager/internal/tray"
 )
 
 const appVersion = "2.0.0"
