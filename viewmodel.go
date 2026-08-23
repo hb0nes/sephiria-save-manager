@@ -214,3 +214,41 @@ func stagesOf(m snapshot.Meta) []string {
 func seedHex(seed int) string {
 	return fmt.Sprintf("%08X", uint32(int32(seed)))
 }
+
+// BulkDeleteRequest is one bulk delete as the frontend asks for it, used
+// both to preview and to commit. The two paths take the same request so
+// what the user was shown is exactly what runs.
+//
+// IDs and OlderThanHours compose: with both set, only the named snapshots
+// older than the cutoff go. With neither, the request covers the whole
+// slot, which App.BulkDelete refuses unless All is set.
+type BulkDeleteRequest struct {
+	// IDs, when non-empty, restricts the delete to these snapshots.
+	IDs []string `json:"ids"`
+
+	// OlderThanHours, when above zero, restricts the delete to snapshots
+	// taken more than that many hours ago. Hours rather than days so the
+	// UI can offer "6 hours" alongside "30 days" without a second field.
+	OlderThanHours int `json:"olderThanHours"`
+
+	// KeepPinned spares pinned snapshots. The UI defaults it on for an
+	// age sweep and off for an explicit selection, since naming a
+	// snapshot is already the user overriding the pin.
+	KeepPinned bool `json:"keepPinned"`
+
+	// All is the explicit "yes, the entire slot" acknowledgement needed
+	// when neither IDs nor OlderThanHours narrows anything.
+	All bool `json:"all"`
+}
+
+// BulkDeleteVM is what a bulk delete removed, or what previewing one says
+// it would remove.
+type BulkDeleteVM struct {
+	Count      int   `json:"count"`
+	Bytes      int64 `json:"bytes"`
+	KeptPinned int   `json:"keptPinned"`
+
+	// Remaining is how many snapshots the slot holds after the delete.
+	// On a preview it is what would be left.
+	Remaining int `json:"remaining"`
+}

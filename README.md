@@ -20,6 +20,10 @@ Restoring works while the game runs: quit to the main menu, restore, then load t
 Editing does not, because the game overwrites edits at its next autosave. Snapshots are
 stored in `%LOCALAPPDATA%\SephiriaSaveManager\`, never beside your saves.
 
+To clear out old snapshots, the timeline has Select for picking several by hand and Clean
+up for deleting everything past a chosen age. Both show a count and a size to confirm
+first, and both leave pinned snapshots alone.
+
 ## Build
 
 Needs Go, Node, [Wails](https://wails.io) v2 and a C toolchain.

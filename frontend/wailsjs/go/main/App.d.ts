@@ -6,6 +6,8 @@ export function AssetsCatalog():Promise<main.AssetsVM>;
 
 export function BrowseGameFolder(arg1:string):Promise<string>;
 
+export function BulkDelete(arg1:main.BulkDeleteRequest):Promise<main.BulkDeleteVM>;
+
 export function ChooseSaveDir():Promise<main.AppState>;
 
 export function DeleteSnapshot(arg1:string):Promise<void>;
@@ -41,6 +43,8 @@ export function PlanAddSlots(arg1:number):Promise<Array<main.ChangeVM>>;
 export function PlanSlotLevels(arg1:Array<main.SlotLevelVM>):Promise<Array<main.ChangeVM>>;
 
 export function PlanStatGrants(arg1:Array<main.StatGrantRequest>):Promise<Array<main.ChangeVM>>;
+
+export function PreviewBulkDelete(arg1:main.BulkDeleteRequest):Promise<main.BulkDeleteVM>;
 
 export function Quit():Promise<void>;
 

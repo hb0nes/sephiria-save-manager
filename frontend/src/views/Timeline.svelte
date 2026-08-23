@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { S, requestRecover } from '../lib/stores.svelte';
+  import {
+    S,
+    requestRecover,
+    requestBulkDelete,
+    toggleSelectMode,
+    clearSelection,
+    selectAllVisible,
+  } from '../lib/stores.svelte';
   import { formatBytes, prettyStage, seedHexOf } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
   import NowPanel from './NowPanel.svelte';
@@ -7,11 +14,23 @@
 
   type Filter = 'all' | 'pinned' | 'auto';
   let filter = $state<Filter>('all');
+  let cleanupOpen = $state(false);
+  // Age sweep defaults to sparing pinned snapshots: a rule the user did
+  // not write per snapshot should not silently undo a pin they did.
+  let keepPinned = $state(true);
 
   const filters: Array<{ id: Filter; label: string }> = [
     { id: 'all', label: 'All' },
     { id: 'pinned', label: 'Pinned' },
     { id: 'auto', label: 'Auto' },
+  ];
+
+  const ages: Array<{ hours: number; label: string; scope: string }> = [
+    { hours: 6, label: '6 hours', scope: 'older than 6 hours' },
+    { hours: 24, label: '1 day', scope: 'older than a day' },
+    { hours: 72, label: '3 days', scope: 'older than 3 days' },
+    { hours: 168, label: '7 days', scope: 'older than 7 days' },
+    { hours: 720, label: '30 days', scope: 'older than 30 days' },
   ];
 
   let newestId = $derived(S.timeline?.runs[0]?.snapshots[0]?.id ?? '');
@@ -29,8 +48,31 @@
       .filter((g) => g.snapshots.length > 0),
   );
 
+  // Pinned snapshots are never selectable (see SnapshotCard), so they are
+  // not part of "select all" either.
+  let visibleIds = $derived(
+    visibleRuns.flatMap((g) => g.snapshots.filter((s) => !s.pinned).map((s) => s.id)),
+  );
+  let allVisibleSelected = $derived(
+    visibleIds.length > 0 && visibleIds.every((id) => S.selectedIds.includes(id)),
+  );
+
   let isEmpty = $derived((S.timeline?.totalCount ?? 0) === 0);
   let snapshotKey = $derived(S.state?.hotkeys.find((h) => h.action === 'snapshot')?.binding ?? 'Ctrl+F5');
+
+  function sweep(hours: number, scope: string) {
+    cleanupOpen = false;
+    void requestBulkDelete({ ids: [], olderThanHours: hours, keepPinned, all: false }, scope);
+  }
+
+  function deleteSelected() {
+    void requestBulkDelete(
+      // keepPinned is belt and braces: a pinned snapshot cannot be ticked
+      // in the first place, so the ids never contain one.
+      { ids: [...S.selectedIds], olderThanHours: 0, keepPinned: true, all: false },
+      'you selected',
+    );
+  }
 </script>
 
 <div class="wrap">
@@ -71,8 +113,74 @@
             </button>
           {/each}
         </div>
+
+        <div class="tools">
+          <button
+            class="tool-btn"
+            class:active={S.selectMode}
+            aria-pressed={S.selectMode}
+            title="Pick snapshots to delete together"
+            onclick={toggleSelectMode}
+          >
+            <Icon name="check-square" size={14} />
+            Select
+          </button>
+
+          <div class="cleanup">
+            <button
+              class="tool-btn"
+              class:active={cleanupOpen}
+              aria-expanded={cleanupOpen}
+              title="Delete everything past a certain age"
+              onclick={() => (cleanupOpen = !cleanupOpen)}
+            >
+              <Icon name="clock" size={14} />
+              Clean up
+              <Icon name="chevron-down" size={12} />
+            </button>
+
+            {#if cleanupOpen}
+              <div class="menu card" role="menu" tabindex="-1">
+                <p class="menu-title t-label">Delete snapshots older than</p>
+                <div class="ages">
+                  {#each ages as a (a.hours)}
+                    <button class="age-btn" role="menuitem" onclick={() => sweep(a.hours, a.scope)}>
+                      {a.label}
+                    </button>
+                  {/each}
+                </div>
+                <label class="keep">
+                  <input type="checkbox" bind:checked={keepPinned} />
+                  <span class="t-meta">Keep pinned snapshots</span>
+                </label>
+                <p class="menu-note t-meta">You get a count and a size to confirm before anything goes.</p>
+              </div>
+            {/if}
+          </div>
+        </div>
       {/if}
     </div>
+
+    {#if S.selectMode && !isEmpty}
+      <div class="selbar">
+        <span class="t-title tnum">
+          {S.selectedIds.length}
+          {S.selectedIds.length === 1 ? 'snapshot' : 'snapshots'} selected
+        </span>
+        <button class="link-btn" onclick={() => selectAllVisible(visibleIds)}>
+          {allVisibleSelected ? 'Clear all' : `Select all ${visibleIds.length}`}
+        </button>
+        <div class="spacer"></div>
+        {#if S.selectedIds.length > 0}
+          <button class="link-btn" onclick={clearSelection}>Clear</button>
+        {/if}
+        <button class="btn btn-danger btn-sm" disabled={S.selectedIds.length === 0} onclick={deleteSelected}>
+          <Icon name="trash" size={14} />
+          Delete
+        </button>
+        <button class="link-btn" onclick={toggleSelectMode}>Done</button>
+      </div>
+    {/if}
 
     <div class="scroll">
       {#if isEmpty}
@@ -201,6 +309,134 @@
     box-shadow: var(--shadow-1);
   }
 
+
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tool-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--ink-soft);
+    background: var(--card);
+    transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .tool-btn:hover {
+    color: var(--ink);
+    border-color: var(--line-strong, var(--line));
+  }
+
+  .tool-btn.active {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent), transparent 55%);
+    background: var(--accent-wash);
+  }
+
+  .cleanup {
+    position: relative;
+  }
+
+  .menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 30;
+    width: 268px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: var(--shadow-2);
+    animation: menu-in var(--dur-fast) var(--ease-out);
+  }
+
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  .menu-title {
+    color: var(--ink-soft);
+  }
+
+  .ages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .age-btn {
+    padding: 5px 11px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--ink);
+    transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .age-btn:hover {
+    background: var(--danger-wash);
+    border-color: color-mix(in srgb, var(--danger), transparent 50%);
+    color: var(--danger);
+  }
+
+  .keep {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  .keep input {
+    accent-color: var(--accent);
+  }
+
+  .menu-note {
+    color: var(--ink-faint, var(--ink-soft));
+    line-height: 1.5;
+  }
+
+  .selbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 22px 8px;
+    padding: 9px 14px;
+    border: 1px solid color-mix(in srgb, var(--accent), transparent 60%);
+    border-radius: var(--radius);
+    background: var(--accent-wash);
+    animation: menu-in var(--dur-fast) var(--ease-out);
+  }
+
+  .link-btn {
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .link-btn:hover {
+    color: var(--ink);
+  }
+
+  .btn-sm {
+    padding: 4px 12px;
+    font-size: 12px;
+  }
   .scroll {
     flex: 1;
     min-height: 0;

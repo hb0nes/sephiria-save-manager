@@ -12,6 +12,7 @@
   import AssetWizard from './views/AssetWizard.svelte';
   import Toasts from './views/Toasts.svelte';
   import RestoreModal from './views/RestoreModal.svelte';
+  import BulkDeleteModal from './views/BulkDeleteModal.svelte';
 
   onMount(() => {
     void boot();
@@ -65,6 +66,9 @@
 <Toasts />
 {#if S.pendingRestore}
   <RestoreModal />
+{/if}
+{#if S.pendingBulkDelete}
+  <BulkDeleteModal />
 {/if}
 
 <style>

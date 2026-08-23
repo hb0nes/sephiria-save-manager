@@ -11,7 +11,10 @@ import {
   type LiveVM,
   type SnapshotVM,
   type TimelineVM,
+  type BulkDeleteRequest,
+  type BulkDeleteVM,
 } from './api';
+import { formatBytes } from './format';
 
 export type View = 'timeline' | 'inventory' | 'editor' | 'settings';
 
@@ -52,6 +55,10 @@ export const S = $state({
   restoredFlash: 0, // increments on every successful restore-type action
   dedupePulseId: '',
   expandedId: '',
+  // Bulk delete: selection mode and the ids ticked in it.
+  selectMode: false,
+  selectedIds: [] as string[],
+  pendingBulkDelete: null as PendingBulkDelete | null,
 });
 
 let toastSeq = 1;
@@ -246,6 +253,93 @@ export async function executePending(p: PendingRestore) {
     await refreshState();
   } else {
     toast('error', res.message);
+  }
+}
+
+// --- bulk delete ---
+
+// A bulk delete the user has asked for and been shown a preview of, but
+// has not yet confirmed. The request is carried verbatim into the commit
+// so what was counted is exactly what gets deleted.
+export interface PendingBulkDelete {
+  request: BulkDeleteRequest;
+  preview: BulkDeleteVM;
+  // Plain-language summary of the rule, e.g. "older than 7 days".
+  scope: string;
+}
+
+export function toggleSelectMode() {
+  S.selectMode = !S.selectMode;
+  if (!S.selectMode) S.selectedIds = [];
+  else S.expandedId = '';
+}
+
+export function toggleSelected(id: string) {
+  S.selectedIds = S.selectedIds.includes(id)
+    ? S.selectedIds.filter((x) => x !== id)
+    : [...S.selectedIds, id];
+}
+
+export function isSelected(id: string): boolean {
+  return S.selectedIds.includes(id);
+}
+
+export function clearSelection() {
+  S.selectedIds = [];
+}
+
+// selectAllVisible selects every snapshot currently on screen, so the
+// timeline's own filter doubles as the selector for a bulk delete.
+export function selectAllVisible(ids: string[]) {
+  const missing = ids.filter((id) => !S.selectedIds.includes(id));
+  S.selectedIds = missing.length === 0 ? [] : [...S.selectedIds, ...missing];
+}
+
+// requestBulkDelete previews the request and, if it matches anything,
+// opens the confirmation. A request that matches nothing says so and
+// stops there rather than showing an empty dialog.
+export async function requestBulkDelete(request: BulkDeleteRequest, scope: string) {
+  try {
+    const preview = await api.PreviewBulkDelete(request as any);
+    if (preview.count === 0) {
+      toast(
+        'info',
+        preview.keptPinned > 0
+          ? `Nothing to delete ${scope}. ${preview.keptPinned} pinned ${preview.keptPinned === 1 ? 'snapshot is' : 'snapshots are'} being kept.`
+          : `No snapshots ${scope}.`,
+      );
+      return;
+    }
+    S.pendingBulkDelete = { request, preview, scope };
+  } catch (e) {
+    toast('error', String(e));
+  }
+}
+
+export function cancelBulkDelete() {
+  S.pendingBulkDelete = null;
+}
+
+export async function confirmBulkDelete() {
+  const p = S.pendingBulkDelete;
+  if (!p) return;
+  S.pendingBulkDelete = null;
+  try {
+    const res = await api.BulkDelete(p.request as any);
+    S.selectedIds = [];
+    S.selectMode = false;
+    S.expandedId = '';
+    const n = res.count;
+    let msg = `Deleted ${n} ${n === 1 ? 'snapshot' : 'snapshots'}, freeing ${formatBytes(res.bytes)}.`;
+    if (res.keptPinned > 0) {
+      msg += ` ${res.keptPinned} pinned ${res.keptPinned === 1 ? 'snapshot was' : 'snapshots were'} kept.`;
+    }
+    toast('success', msg);
+    await refreshData();
+    await refreshState();
+  } catch (e) {
+    toast('error', String(e));
+    await refreshData();
   }
 }
 

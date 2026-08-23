@@ -1,14 +1,19 @@
 <script lang="ts">
   import type { SnapshotVM } from '../lib/api';
   import { api } from '../lib/api';
-  import { S, requestRestore, refreshData } from '../lib/stores.svelte';
+  import { S, requestRestore, refreshData, toggleSelected, isSelected } from '../lib/stores.svelte';
   import { clockTime, whenLabel, formatGold, formatHP, prettyStage, triggerLabel, isAutoTrigger } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
   import SnapshotDetail from './SnapshotDetail.svelte';
 
   let { snapshot, isNewest = false }: { snapshot: SnapshotVM; isNewest?: boolean } = $props();
 
-  let expanded = $derived(S.expandedId === snapshot.id);
+  let selecting = $derived(S.selectMode);
+  // Pinned means protected: the detail view refuses to delete a pinned
+  // snapshot, so selection mode must not become a way around that.
+  let selectable = $derived(S.selectMode && !snapshot.pinned);
+  let picked = $derived(selectable && isSelected(snapshot.id));
+  let expanded = $derived(!S.selectMode && S.expandedId === snapshot.id);
   let arrived = $derived(S.arrivedId === snapshot.id);
   let pulse = $derived(S.dedupePulseId === snapshot.id);
   let restored = $derived(S.restoredId === snapshot.id);
@@ -20,7 +25,12 @@
     return () => clearInterval(t);
   });
 
+  // In selection mode the whole row is a checkbox; otherwise it expands.
   function toggle() {
+    if (S.selectMode) {
+      if (selectable) toggleSelected(snapshot.id);
+      return;
+    }
     S.expandedId = expanded ? '' : snapshot.id;
   }
 
@@ -43,13 +53,18 @@
   class:arrived
   class:pulse
   class:restored
+  class:picked
+  class:selecting
   onanimationend={clearFx}
 >
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <!-- Both roles are interactive; the analyser cannot see through the ternary. -->
   <div
     class="row"
-    role="button"
+    role={selecting ? 'checkbox' : 'button'}
     tabindex="0"
-    aria-expanded={expanded}
+    aria-expanded={selecting ? undefined : expanded}
+    aria-checked={selecting ? picked : undefined}
     onclick={toggle}
     onkeydown={(e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -58,7 +73,19 @@
       }
     }}
   >
-    <span class="node" class:node-pinned={snapshot.pinned} class:node-auto={isAutoTrigger(snapshot.trigger)}></span>
+    {#if selecting}
+      {#if snapshot.pinned}
+        <span class="tick locked" title="Pinned snapshots are kept; unpin to delete">
+          <Icon name="pin" size={11} />
+        </span>
+      {:else}
+        <span class="tick" class:on={picked} aria-hidden="true">
+          {#if picked}<Icon name="check" size={12} strokeWidth={2.4} />{/if}
+        </span>
+      {/if}
+    {:else}
+      <span class="node" class:node-pinned={snapshot.pinned} class:node-auto={isAutoTrigger(snapshot.trigger)}></span>
+    {/if}
 
     <div class="time">
       <span class="t-figure clock">{clockTime(snapshot.takenUnix)}</span>
@@ -344,5 +371,48 @@
 
   .expander.open {
     transform: rotate(180deg);
+  }
+
+  /* --- selection mode --- */
+
+  .tick {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+    border: 1.5px solid var(--line-strong, var(--ink-soft));
+    border-radius: 5px;
+    color: var(--page);
+    transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .tick.on {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .tick.locked {
+    border-style: dashed;
+    border-color: var(--line);
+    color: var(--ink-soft);
+  }
+
+  .snap.selecting {
+    cursor: pointer;
+  }
+
+  .snap.picked {
+    border-color: color-mix(in srgb, var(--accent), transparent 40%);
+    background: var(--accent-wash);
+  }
+
+  .snap.selecting .hover-only,
+  .snap.selecting .expander {
+    display: none;
+  }
+
+  .snap.selecting .icon-btn.pinned {
+    pointer-events: none;
   }
 </style>

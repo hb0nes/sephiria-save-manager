@@ -10,6 +10,10 @@ export function BrowseGameFolder(arg1) {
   return window['go']['main']['App']['BrowseGameFolder'](arg1);
 }
 
+export function BulkDelete(arg1) {
+  return window['go']['main']['App']['BulkDelete'](arg1);
+}
+
 export function ChooseSaveDir() {
   return window['go']['main']['App']['ChooseSaveDir']();
 }
@@ -80,6 +84,10 @@ export function PlanSlotLevels(arg1) {
 
 export function PlanStatGrants(arg1) {
   return window['go']['main']['App']['PlanStatGrants'](arg1);
+}
+
+export function PreviewBulkDelete(arg1) {
+  return window['go']['main']['App']['PreviewBulkDelete'](arg1);
 }
 
 export function Quit() {

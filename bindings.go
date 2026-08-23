@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -239,6 +240,81 @@ func (a *App) SetLabel(id, label string) error {
 	return nil
 }
 
+
+// selection turns a request from the frontend into a store selection,
+// resolving OlderThanHours against now.
+func (r BulkDeleteRequest) selection(now time.Time) snapshot.DeleteSelection {
+	sel := snapshot.DeleteSelection{
+		IDs:        r.IDs,
+		KeepPinned: r.KeepPinned,
+		All:        r.All,
+	}
+	if r.OlderThanHours > 0 {
+		sel.Before = now.Add(-time.Duration(r.OlderThanHours) * time.Hour)
+	}
+	return sel
+}
+
+// PreviewBulkDelete reports what BulkDelete would remove for the same
+// request, without touching anything, so the confirmation can name a real
+// count and size rather than a guess.
+func (a *App) PreviewBulkDelete(req BulkDeleteRequest) (BulkDeleteVM, error) {
+	_, slot := a.target()
+	if slot == "" {
+		return BulkDeleteVM{}, errors.New("no save slot is selected")
+	}
+	rep, err := a.store.Preview(slot, req.selection(time.Now()))
+	if err != nil {
+		return BulkDeleteVM{}, err
+	}
+	total, err := a.store.List(slot)
+	if err != nil {
+		return BulkDeleteVM{}, err
+	}
+	return BulkDeleteVM{
+		Count:      rep.Count,
+		Bytes:      rep.Bytes,
+		KeptPinned: rep.KeptPinned,
+		Remaining:  len(total) - rep.Count,
+	}, nil
+}
+
+// BulkDelete permanently removes every snapshot the request covers. It is
+// the only delete path that can take more than one snapshot at a time, and
+// there is no undo for it: the confirmation in front of it is the safety.
+func (a *App) BulkDelete(req BulkDeleteRequest) (BulkDeleteVM, error) {
+	_, slot := a.target()
+	if slot == "" {
+		return BulkDeleteVM{}, errors.New("no save slot is selected")
+	}
+
+	rep, err := a.store.DeleteMany(slot, req.selection(time.Now()))
+	if err != nil {
+		a.logger.Log("bulk-delete", slot, "", "failed", err)
+		// A partial delete still changed the store, so the timeline has
+		// to be told even on the error path.
+		if rep.Count > 0 {
+			a.emitChanged(slot)
+		}
+		return BulkDeleteVM{}, err
+	}
+
+	a.logger.Log("bulk-delete", slot, fmt.Sprintf("%d snapshots", rep.Count), "ok", nil)
+	if rep.Count > 0 {
+		a.emitChanged(slot)
+	}
+
+	total, err := a.store.List(slot)
+	if err != nil {
+		return BulkDeleteVM{}, err
+	}
+	return BulkDeleteVM{
+		Count:      rep.Count,
+		Bytes:      rep.Bytes,
+		KeptPinned: rep.KeptPinned,
+		Remaining:  len(total),
+	}, nil
+}
 // Detail loads a stored snapshot pair and decodes the full moment view.
 func (a *App) Detail(id string) (DetailVM, error) {
 	_, slot := a.target()

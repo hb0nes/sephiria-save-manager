@@ -275,6 +275,28 @@ const ok = (message: string, snapshot?: unknown) =>
 
 const mockGamePath = 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Sephiria';
 
+// mockMatch mirrors internal/snapshot's DeleteSelection so the browser-only
+// build previews and deletes the same set the Go store would.
+function mockMatch(req: any) {
+  const ids: string[] = [];
+  let bytes = 0;
+  let keptPinned = 0;
+  const cutoff = req.olderThanHours > 0 ? Date.now() - req.olderThanHours * 3_600_000 : 0;
+  for (const g of timeline.runs) {
+    for (const s of g.snapshots as any[]) {
+      if (req.ids?.length > 0 && !req.ids.includes(s.id)) continue;
+      if (cutoff > 0 && s.takenUnix >= cutoff) continue;
+      if (s.pinned && req.keepPinned) {
+        keptPinned++;
+        continue;
+      }
+      ids.push(s.id);
+      bytes += s.sizeBytes ?? 0;
+    }
+  }
+  return { ids, bytes, keptPinned };
+}
+
 export const mockApi = {
   State: () => Promise.resolve(structuredClone(state)),
   AssetsCatalog: () => Promise.resolve(structuredClone(assets)),
@@ -325,6 +347,33 @@ export const mockApi = {
   RestoreLatest: () => ok('Restored 21:44:01 - Moleland, floor 46, level 11. Undo available.'),
   Undo: () => ok('Restore undone - back to Moleland, floor 46, level 11.'),
   RecoverIncomplete: () => ok('Restored.'),
+  PreviewBulkDelete: (req: any) => {
+    const hit = mockMatch(req);
+    return Promise.resolve({
+      count: hit.ids.length,
+      bytes: hit.bytes,
+      keptPinned: hit.keptPinned,
+      remaining: timeline.totalCount - hit.ids.length,
+    });
+  },
+  BulkDelete: (req: any) => {
+    const hit = mockMatch(req);
+    for (const g of timeline.runs) {
+      for (let i = g.snapshots.length - 1; i >= 0; i--) {
+        if (hit.ids.includes((g.snapshots[i] as any).id)) g.snapshots.splice(i, 1);
+      }
+    }
+    timeline.runs = timeline.runs.filter((g) => g.snapshots.length > 0) as typeof timeline.runs;
+    timeline.totalCount -= hit.ids.length;
+    timeline.totalBytes = Math.max(0, timeline.totalBytes - hit.bytes);
+    mockEvents.emit('changed', 'SLOT1');
+    return Promise.resolve({
+      count: hit.ids.length,
+      bytes: hit.bytes,
+      keptPinned: hit.keptPinned,
+      remaining: timeline.totalCount,
+    });
+  },
   DeleteSnapshot: (id: string) => {
     for (const g of timeline.runs) {
       const idx = g.snapshots.findIndex((s: any) => s.id === id);

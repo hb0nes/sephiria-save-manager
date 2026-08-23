@@ -24,6 +24,8 @@ export type InventoryCellVM = main.InventoryCellVM;
 export type AssetsVM = main.AssetsVM;
 export type CatalogEntryVM = main.CatalogEntryVM;
 export type StatGrantVM = main.StatGrantVM;
+export type BulkDeleteRequest = main.BulkDeleteRequest;
+export type BulkDeleteVM = main.BulkDeleteVM;
 export type DetectResultVM = main.DetectResultVM;
 export type ValidateGameFolderVM = main.ValidateGameFolderVM;
 

@@ -258,6 +258,42 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class BulkDeleteRequest {
+	    ids: string[];
+	    olderThanHours: number;
+	    keepPinned: boolean;
+	    all: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new BulkDeleteRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ids = source["ids"];
+	        this.olderThanHours = source["olderThanHours"];
+	        this.keepPinned = source["keepPinned"];
+	        this.all = source["all"];
+	    }
+	}
+	export class BulkDeleteVM {
+	    count: number;
+	    bytes: number;
+	    keptPinned: number;
+	    remaining: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new BulkDeleteVM(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.count = source["count"];
+	        this.bytes = source["bytes"];
+	        this.keptPinned = source["keptPinned"];
+	        this.remaining = source["remaining"];
+	    }
+	}
 	
 	export class ChangeVM {
 	    file: string;
